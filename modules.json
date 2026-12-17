@@ -1,0 +1,69 @@
+{
+  "compatibleWith": {
+    "GameVerse-Android": "Download page links the Android APK",
+    "GameVerse-Backend": "API contract in docs/COMPATIBILITY.md (gameverse-api)",
+    "GameVerse-SDK": "0.1.0 (Studio publish / .gvpkg format v2)"
+  },
+  "extractedFrom": "Gameverse (monorepo) 2026-12-17",
+  "modules": [
+    {
+      "dependsOn": [
+        "shared-types"
+      ],
+      "name": "website",
+      "path": "apps/website/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [
+        "shared-types",
+        "game-sdk",
+        "ts-engine"
+      ],
+      "name": "developer-studio",
+      "path": "apps/developer-studio/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [],
+      "name": "shared-types",
+      "path": "packages/shared-types/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [
+        "shared-types"
+      ],
+      "name": "game-sdk",
+      "path": "packages/game-sdk/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [
+        "shared-types"
+      ],
+      "name": "ui-components",
+      "path": "packages/ui-components/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [
+        "shared-types"
+      ],
+      "name": "ts-engine",
+      "path": "engine/",
+      "version": "0.1.0"
+    },
+    {
+      "dependsOn": [],
+      "name": "docs",
+      "path": "docs/",
+      "version": "0.1.0"
+    }
+  ],
+  "releaseTagConvention": "v<version>",
+  "repo": "GameVerse Web",
+  "tagConvention": "<module>/v<version>",
+  "version": "0.1.0",
+  "versioning": "semver-per-module"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "gameverse-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/website"
+  ],
+  "scripts": {
+    "test": "node --test apps/developer-studio/test/*.test.ts packages/shared-types/test/*.test.ts packages/game-sdk/test/*.test.ts packages/ui-components/test/*.test.ts engine/*/test/*.test.ts",
+    "typecheck": "tsc -p packages/shared-types/tsconfig.json && tsc -p packages/game-sdk/tsconfig.json && tsc -p packages/ui-components/tsconfig.json && tsc -p apps/developer-studio/tsconfig.json && tsc -p engine/tsconfig.json && tsc -p apps/website/tsconfig.json",
+    "build:website": "npm --workspace @gameverse/website run build",
+    "dev:website": "npm --workspace @gameverse/website run dev"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241218.0",
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
