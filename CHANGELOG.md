@@ -3,6 +3,9 @@
 Per-module entries; tag `<module>/v<version>` (see docs/VERSIONING.md).
 
 ## Unreleased
+- README cutover status corrected (split repos are source;
+  monorepo is not the shipping source). check_modules synced
+  byte-identical from canonical GameVerse-Tools copy.
 
 ## v0.1.0 — 2026-12-17 (initial extraction)
 - website/v0.1.0 — React/Vite site with Studio and Admin entries.
