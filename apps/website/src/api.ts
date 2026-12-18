@@ -103,6 +103,7 @@ export interface ApiAuditTool {
   name?: string; status?: string; // completed | skipped | failed
   exit_code?: number; exitCode?: number; reason?: string;
   version?: string; finding_count?: number; findingCount?: number;
+  required?: boolean; // false = optional / not-applicable, never blocks PASS
   [key: string]: unknown;
 }
 export interface ApiAuditReport {

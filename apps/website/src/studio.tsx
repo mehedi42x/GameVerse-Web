@@ -3143,7 +3143,10 @@ function Studio() {
           const tools = auditTools(auditSelected);
           const findings = auditFindings(auditSelected);
           const incompleteTools = tools.filter((t) =>
-            ["skipped", "failed"].includes((t.status ?? "").toLowerCase()));
+            ["skipped", "failed"].includes((t.status ?? "").toLowerCase())
+            && t.required !== false
+            && !/no c\/c\+\+ sources|no cmakelists|no dependency manifests|no \.wasm files/i
+              .test(t.reason ?? ""));
           return (
           <div className="auditdetail">
             <h4>Report — {auditStatusText(auditSelected.status)}
