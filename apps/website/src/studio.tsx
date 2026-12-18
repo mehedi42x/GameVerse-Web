@@ -52,7 +52,7 @@ interface SceneObject {
   crumble?: boolean; climb?: boolean;
   /** Game-declared presentation/role (generic cell/station/building). */
   sign?: string; paint?: string; accent?: string; goods?: string[];
-  role?: string; visual?: string;
+  role?: string; visual?: string; composite?: string; parts?: unknown;
   parcel?: number; localId?: string; stationId?: string;
   stationRole?: string; profile?: unknown;
   animation: { kind: AnimKind; axis: Axis; distance: number; speed: number;
@@ -72,7 +72,7 @@ interface GrowItemKind {
 }
 interface StationPoint extends Point {
   id?: string; role?: string; sign?: string; paint?: string;
-  accent?: string; goods?: string[]; visual?: string;
+  accent?: string; goods?: string[]; visual?: string; composite?: string; parts?: unknown;
   [extra: string]: unknown;
 }
 interface GrowGridConfig {
@@ -105,6 +105,7 @@ interface Scene {
   interactions?: Interactions;
   runtime?: SceneRuntime;
   stages?: unknown; bounds?: unknown; name?: string;
+  composites?: Record<string, unknown>;
 }
 /** Game-declared focus/action definitions: the app is a generic
  *  engine and reads interactables/radius/priority/state rules here. */
@@ -1370,6 +1371,8 @@ function normalize(raw: unknown): Scene | null {
         : p.type === "shop" ? { role: "primary" }
         : p.type === "market" ? { role: "sell" } : {}),
       ...(declStr("visual") ? { visual: declStr("visual") } : {}),
+      ...(declStr("composite") ? { composite: declStr("composite") } : {}),
+      ...(Array.isArray(p.parts) ? { parts: sanitizeDeclarative(p.parts) } : {}),
       ...(typeof p.parcel === "number" ? { parcel: p.parcel } : {}),
       ...(declStr("localId") ? { localId: declStr("localId") } : {}),
       ...(declStr("stationId") ? { stationId: declStr("stationId") } : {}),
@@ -1423,7 +1426,9 @@ function normalize(raw: unknown): Scene | null {
     runtime: normalizeRuntime(o.runtime),
     ...(Array.isArray(o.stages) ? { stages: o.stages } : {}),
     ...(o.bounds && typeof o.bounds === "object" ? { bounds: o.bounds } : {}),
-    ...(typeof o.name === "string" ? { name: o.name } : {}) };
+    ...(typeof o.name === "string" ? { name: o.name } : {}),
+    ...(o.composites && typeof o.composites === "object" && !Array.isArray(o.composites)
+      ? { composites: sanitizeDeclarative(o.composites) as Record<string, unknown> } : {}) };
 }
 const rawVersion = (raw: unknown): number | null =>
   raw && typeof raw === "object" && typeof (raw as Record<string, unknown>).version === "number"
