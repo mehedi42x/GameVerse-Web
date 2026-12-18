@@ -51,6 +51,19 @@ export interface ApiAdminGvUpload {
   };
   warnings: string[];
 }
+/** Public developer .gv upload (Studio): unlike the admin fast lane
+ *  this is NOT live on upload — the version lands in_review, an audit
+ *  job is dispatched, and it only goes live after audit PASS + admin
+ *  approval. */
+export interface ApiDeveloperGvUpload {
+  ok: boolean; published: boolean; live: boolean; status: string;
+  audit: { jobId: string | null; status: string;
+    enabled: boolean; dispatched: boolean };
+  game: { id: string; title: string; status: string; isNew: boolean };
+  version: { id: string; version: string; status: string;
+    versionAdjusted: boolean };
+  message: string; warnings: string[];
+}
 export interface ApiAdminStats {
   users: number; developers: number; publishedGames: number;
   draftGames: number; openReports: number; openTickets: number;
@@ -391,6 +404,28 @@ export const api = {
     });
     const data = (await res.json().catch(() => ({}))) as
       { ok?: boolean; error?: string; code?: string } & ApiAdminGvUpload;
+    if (!res.ok || data.ok === false) {
+      throw new ApiError(data.error ?? `Upload failed (${res.status})`,
+        data.code, res.status, data as unknown as Record<string, unknown>);
+    }
+    return data;
+  },
+  // Public developer .gv upload from Studio: multipart fields
+  // package (.gv, required), gameId? (own game to update; omit for a
+  // new game), banner? (required for a new game), title? (required
+  // for a new game), description?, category?, version?. The created
+  // version is in_review and NOT live until audit PASS + admin
+  // approval. Same auth/base pattern as adminGvUpload above.
+  developerUploadGv: async (formData: FormData):
+      Promise<ApiDeveloperGvUpload> => {
+    const token = getToken();
+    const res = await fetch(`${API}/api/developer/gv-upload`, {
+      method: "POST",
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    const data = (await res.json().catch(() => ({}))) as
+      { ok?: boolean; error?: string; code?: string } & ApiDeveloperGvUpload;
     if (!res.ok || data.ok === false) {
       throw new ApiError(data.error ?? `Upload failed (${res.status})`,
         data.code, res.status, data as unknown as Record<string, unknown>);

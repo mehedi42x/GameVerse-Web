@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>.gv Game Package — সম্পূর্ণ Documentation | GameVerse</title>
-<meta name="description" content="GameVerse .gv game package: কীভাবে তৈরি, compile, verify ও admin upload করে সরাসরি live করতে হয় — A to Z নিয়মকানুন।">
+<meta name="description" content="GameVerse .gv game package: কীভাবে তৈরি, compile, verify করতে হয়; developer Studio থেকে .gv upload (audit + admin approval-এর পর live), আর admin direct upload করে সরাসরি live — A to Z নিয়মকানুন।">
 <style>
 :root{--bg:#0B0D12;--card:#151821;--card2:#1D2333;--text:#FFFFFF;--muted:#9298A5;--purple:#7657FF;--blue:#35C8FF;--border:#262c3d}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.65}
@@ -33,6 +33,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <h1>.gv Game Package — সম্পূর্ণ Documentation (A to Z)</h1>
 <p><code>.gv</code> হলো GameVerse-এর compiled game file। একটা <code>.gv</code> file-এর ভেতরেই পুরো game থাকে — scene, design, rules, logic declaration আর assets। App শুধু runtime host: game যা declare করে, app শুধু তাই চালায়। নতুন game publish করতে app update লাগে না।</p>
 <div class="card ok"><strong>সবচেয়ে সহজ পথ (Admin):</strong> <code>.gv</code> file তৈরি → Admin website বা APK থেকে upload → সাথে সাথে live। Audit নাই, compile নাই, approval নাই। বিস্তারিত <a href="#admin-upload" style="color:var(--blue)">নিচে</a>।</div>
+<div class="card"><strong>সাধারণ developer-দের পথ (সবার জন্য খোলা):</strong> <a href="https://gameverse-website.pages.dev/studio" style="color:var(--blue)">GameVerse Studio</a>-তে উপরে <strong>.gv Upload</strong> panel-এ দুটি option আছে — <strong>Get Studio</strong> (Studio website link: <code>https://gameverse-website.pages.dev/studio</code>, open বা copy করে share করা যায়) আর <strong>Upload file</strong> (<code>.gv</code> file upload-এর form)। Upload করলেই live হয় <strong>না</strong> — আগে automatic <strong>audit</strong> (security scan) <strong>PASS</strong> করতে হবে, তারপর <strong>admin approval</strong> দিলে তবেই live। বিস্তারিত <a href="#developer" style="color:var(--blue)">Developer .gv upload</a> section-এ।</div>
 
 <div class="card"><strong>৫ ধাপে game live (Quick Start):</strong>
 <ol>
@@ -40,7 +41,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li>Map, object, character design, animation, action button — সব <code>scene.json</code>-এ declare করুন। App নিজে কিছু বানায় না, package যা বলে তাই চালায়।</li>
 <li>Compile করুন: <code>python3 tools/gvpack.py build ~/my-game</code> → <code>.gv</code> file তৈরি।</li>
 <li>Verify করুন: <code>python3 tools/gvpack.py verify my-game-1.0.0.gv</code></li>
-<li>Admin হলে সরাসরি upload করে live করুন (নতুন game হলে title + banner দিন; update হলে list থেকে game select করুন)। Developer হলে Studio থেকে publish করুন।</li>
+<li>Admin হলে সরাসরি upload করে live করুন (নতুন game হলে title + banner দিন; update হলে list থেকে game select করুন)। Developer হলে Studio-র <strong>.gv Upload → Upload file</strong> দিয়ে upload করুন — audit PASS + admin approval-এর পর live হবে, সাথে সাথে না।</li>
 </ol>
 <p class="small">মনে রাখবেন: default character শুধু Boy/Girl, default button (joystick, Run, Jump, Sit, Lie, Action, chat, mic, speaker, settings) engine-এর — developer এগুলো বদলাতে পারে না। Developer যোগ করতে পারে: map/design, character-এর উপরে পোশাক/accessory, custom animation, আর extra action button।</p></div>
 
@@ -60,7 +61,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li><a href="#compile">Compile: .gv তৈরি করা</a></li>
 <li><a href="#verify">Verify ও inspect</a></li>
 <li><a href="#admin-upload">Admin direct upload — সরাসরি live</a></li>
-<li><a href="#developer">Developer publish (সাধারণ পথ)</a></li>
+<li><a href="#developer">Developer .gv upload — Studio (Get Studio / Upload file, audit + approval)</a></li>
 <li><a href="#limits">Limits ও নিষিদ্ধ জিনিস</a></li>
 <li><a href="#update">Update / নতুন version</a></li>
 <li><a href="#troubleshoot">সমস্যা হলে (troubleshooting)</a></li>
@@ -329,7 +330,7 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <p>Upload-এর আগে verify করে নিন। Hash মিললে বুঝবেন file অক্ষত আছে।</p>
 
 <h2 id="admin-upload">14. Admin direct upload — সরাসরি live</h2>
-<div class="card warn"><strong>শুধু Admin account-এর জন্য।</strong> Server signed-in account-এর admin status যাচাই করে — শুধু email দেখে বিশ্বাস করে না। Non-admin এই পথে publish করতে পারবে না।</div>
+<div class="card warn"><strong>শুধু Admin account-এর জন্য।</strong> Server signed-in account-এর admin status যাচাই করে — শুধু email দেখে বিশ্বাস করে না। Non-admin এই পথে সরাসরি live করতে পারবে না; developer-রা Studio থেকে <code>.gv</code> upload করতে পারবে, কিন্তু সেটা audit PASS + admin approval ছাড়া live হবে না (<a href="#developer" style="color:var(--blue)">নিচে দেখুন</a>)।</div>
 <h3>পথ ১: Admin website</h3>
 <ol>
 <li><a href="/admin.html" style="color:var(--blue)">Admin website</a>-এ admin account দিয়ে login করুন।</li>
@@ -367,12 +368,31 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <li>প্রতিটা admin upload audit log-এ record থাকে।</li>
 </ul>
 
-<h2 id="developer">15. Developer publish (সাধারণ পথ)</h2>
-<p>সাধারণ developer-দের জন্য পথ হলো <a href="/studio.html" style="color:var(--blue)">GameVerse Studio</a>: একই account player + developer। Studio থেকে সরাসরি publish হয় — আলাদা করে API connect/update করতে হয় না। Publish-এর আগে automatic auditor check (security scan) ও admin approval লাগে। কোনো inbuilt game নাই — প্রতিটা game developer account থেকে publish হয়।</p>
+<h2 id="developer">15. Developer .gv upload — Studio (সাধারণ পথ, audit-protected)</h2>
+<p>সাধারণ developer-দের জন্য পথ হলো <a href="https://gameverse-website.pages.dev/studio" style="color:var(--blue)">GameVerse Studio</a>: একই account player + developer, আলাদা করে API connect/update করতে হয় না। কোনো inbuilt game নাই — প্রতিটা game developer account থেকে publish হয়। Studio-তে login করে developer access চালু করলেই উপরে <strong>.gv Upload</strong> panel দেখা যাবে, সেখানে দুটি option:</p>
+<table><tr><th>Option</th><th>কী কাজ</th></tr>
+<tr><td><strong>Get Studio</strong></td><td>Studio-র website link: <code>https://gameverse-website.pages.dev/studio</code> — <strong>Open Studio website</strong> চাপলে নতুন tab-এ খুলবে, <strong>Copy link</strong> চাপলে link copy হবে (অন্যকে share করার জন্য, বা অন্য device-এ খোলার জন্য)।</td></tr>
+<tr><td><strong>Upload file</strong></td><td>নিচে <code>.gv</code> upload-এর form খুলবে — এখান থেকে নিজের game upload করা যায়।</td></tr></table>
+<h3>Upload file — ধাপে ধাপে</h3>
+<ol>
+<li><strong>Game select করুন:</strong> নতুন game হলে <strong>New game</strong>; নিজের আগের game update করতে চাইলে list থেকে সেই game select করুন — list-এ শুধু <strong>নাম আর current version</strong> দেখাবে (যেমন "My Game (v1.0.0) — update")। শুধু নিজের game-ই update করা যাবে, অন্যের game না।</li>
+<li><strong>.gv file বেছে নিন:</strong> <code>.gv</code> বা <code>.gvpkg</code>, সর্বোচ্চ <strong>32 MB</strong>।</li>
+<li><strong>Banner image দিন:</strong> নতুন game হলে <strong>title ও banner দুটোই বাধ্যতামূলক</strong> (PNG, JPEG বা WebP, সর্বোচ্চ 5 MB; upload-এর আগে preview দেখা যাবে)। Update-এর সময় banner ঐচ্ছিক — না দিলে পুরনো banner-ই থাকবে, চাইলে নতুন banner দেওয়া যাবে।</li>
+<li>চাইলে description ও category দিন (ঐচ্ছিক)। Version না দিলে package-এর version-ই থাকবে; একই version আগে থেকে থাকলে system নিজে পরের patch number বসিয়ে দেবে (<code>1.0.0 → 1.0.1 → 1.0.2</code>)।</li>
+<li><strong>Upload .gv for audit</strong> চাপুন। Upload শেষ হলে কোন version তৈরি হলো আর audit-এর status কী, সেটা form-এর উপরেই দেখা যাবে।</li>
+</ol>
+<h3>Audit protection — upload মানেই live না</h3>
+<div class="card warn"><strong>Developer upload সাথে সাথে live হয় না।</strong> Upload-এর পর version-টা <strong>in review</strong> অবস্থায় থাকে। প্রথমে automatic <strong>audit</strong> (security scan: malware/abnormal code, protected path, package structure যাচাই) চলবে — audit <strong>PASS</strong> না করলে game live হবে না। Audit PASS করার পরও <strong>admin approval</strong> লাগবে; admin approve করলেই কেবল version-টা live হবে এবং player-রা download করতে পারবে। Audit FAIL হলে বা admin reject করলে আগের live version-ই থেকে যাবে (নতুন game হলে কিছুই live হবে না) — সমস্যা ঠিক করে আবার upload করুন।</div>
+<ul>
+<li>নতুন game-এর প্রথম version সাধারণত <code>1.0.0</code> থেকে শুরু হয়; প্রতি update-এ version এক ধাপ বাড়ে, হিসাব system-ই রাখে।</li>
+<li>Update approve হলে নতুন version পুরনো live version-কে replace করে; game-এর page, plays আর banner (নতুন না দিলে) থেকে যায়।</li>
+<li>Admin-এর <strong>direct .gv upload</strong> (আগের section) এর থেকে আলাদা: সেটা শুধু admin account-এর জন্য আর সাথে সাথে live — developer upload-এ সেই shortcut নাই, audit + approval সবার জন্য বাধ্যতামূলক।</li>
+</ul>
 
 <h2 id="limits">16. Limits ও নিষিদ্ধ জিনিস</h2>
 <table><tr><th>বিষয়</th><th>Limit / নিয়ম</th></tr>
-<tr><td>Admin upload size</td><td>সর্বোচ্চ 32 MB</td></tr>
+<tr><td>.gv upload size (admin + developer)</td><td>সর্বোচ্চ 32 MB</td></tr>
+<tr><td>Banner image</td><td>PNG, JPEG বা WebP, সর্বোচ্চ 5 MB; নতুন game-এ বাধ্যতামূলক, update-এ ঐচ্ছিক</td></tr>
 <tr><td>Package builder</td><td>সর্বোচ্চ 500 file, মোট 100 MiB, প্রতি file 25 MiB, container 128 MiB</td></tr>
 <tr><td>Allowed asset type</td><td>json, js, png, jpg, jpeg, webp, glb, gltf, mp3, ogg, wav, txt, md</td></tr>
 <tr><td>Path নিয়ম</td><td>Relative path, forward slash, সর্বোচ্চ 256 character, <code>..</code> বা hidden segment নাই, case-colliding duplicate নাই</td></tr>
@@ -385,7 +405,7 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <li>Game folder-এ change করুন। Version নিজে বাড়াতে পারেন (যেমন 1.0.0 → 1.1.0), না বাড়ালেও চলবে — একই version upload হলে system auto পরেরটা বসাবে (1.0.0 → 1.0.1 → 1.0.2)।</li>
 <li>আবার compile + verify করুন।</li>
 <li><strong>Admin:</strong> upload form-এর list থেকে game-এর নাম+version দেখে select করুন, নতুন <code>.gv</code> file দিন, চাইলে নতুন banner-ও দিন — upload দিলেই নতুন version live, পুরনোটা replace হবে। Page, plays, banner (নতুন না দিলে) থেকে যাবে।</li>
-<li><strong>Developer:</strong> Studio থেকে নতুন version publish করুন (audit + approval-এর পর live)।</li>
+<li><strong>Developer:</strong> Studio-র <strong>.gv Upload → Upload file</strong> form-এ list থেকে নিজের game (নাম+version) select করে নতুন <code>.gv</code> file upload করুন — audit PASS + admin approval-এর পরই নতুন version live হবে, তার আগে পুরনো version-ই চলবে।</li>
 <li>Player-দের app update লাগবে না — game package server থেকে update হয়, পরের বার game খুললেই নতুন version download হবে। নতুন APK লাগে শুধু নতুন engine capability এলে।</li>
 </ol>
 <div class="card"><strong>Publish-এর আগে checklist:</strong>
@@ -395,7 +415,8 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <li>নতুন game হলে title + banner ready</li>
 <li>Map-এ spawn point ঠিক জায়গায়, player পড়ে যাবে না</li>
 <li>Action button-এর id protected নামের সাথে মেলে না, key W/A/S/D/E/Space/Shift না</li>
-<li>File 32 MB-এর নিচে (admin upload)</li>
+<li>File 32 MB-এর নিচে (admin ও developer — দুই upload-এই)</li>
+<li>Developer upload হলে মনে রাখুন: upload মানেই live না — audit PASS + admin approval পর্যন্ত অপেক্ষা করতে হবে</li>
 </ul></div>
 
 <h2 id="troubleshoot">18. সমস্যা হলে (troubleshooting)</h2>
@@ -407,6 +428,8 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <tr><td>Upload fail: 32 MB-এর বেশি</td><td>Asset compress করুন (webp texture, ছোট audio), অপ্রয়োজনীয় file বাদ দিন।</td></tr>
 <tr><td>Upload fail: invalid file</td><td>আগে <code>gvpack.py verify</code> চালান; hash/structure ঠিক আছে কিনা দেখুন।</td></tr>
 <tr><td>Admin upload option দেখা যাচ্ছে না</td><td>Admin account দিয়ে login আছেন কিনা দেখুন। Non-admin-এর কাছে option থাকে না।</td></tr>
+<tr><td>Developer upload করলাম, কিন্তু game live হচ্ছে না</td><td>এটাই স্বাভাবিক নিয়ম: version প্রথমে <strong>in review</strong> থাকে। Audit PASS + admin approval-এর পরই live হবে। Upload-এর পর দেখানো audit status দেখুন; audit FAIL হলে কারণ ঠিক করে আবার upload করুন।</td></tr>
+<tr><td>Studio-র link কোথায় পাবো?</td><td>Studio-র <strong>.gv Upload</strong> panel-এ <strong>Get Studio</strong> option-এ website link আছে (<code>https://gameverse-website.pages.dev/studio</code>) — open বা copy করা যায়।</td></tr>
 <tr><td>Game live হয়েছে কিন্তু পুরনোটা দেখাচ্ছে</td><td>Version auto-bump হয়েছে কিনা notice-এ দেখুন; app-এ game আবার খুললে নতুন package download হবে।</td></tr></table>
 
 <h2 id="faq">19. FAQ</h2>
@@ -421,7 +444,7 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <h3>Icon / ছবি / animation কোন format?</h3>
 <p>Icon-এর জন্য SVG, ছবির জন্য WebP, video animation-এর জন্য WebM, 3D model-এর জন্য GLB।</p>
 <h3>Admin ছাড়া direct live করা যাবে?</h3>
-<p>না। Direct live শুধু admin-এর জন্য। Developer-রা Studio দিয়ে publish করে, যেখানে audit + approval থাকে।</p>
+<p>না। Direct live শুধু admin-এর জন্য। তবে যেকোনো developer Studio-র <strong>.gv Upload → Upload file</strong> দিয়ে নিজের <code>.gv</code> file upload করতে পারবে — সেটা audit PASS + admin approval-এর পর live হবে, সাথে সাথে না।</p>
 
 <p class="small" style="margin-top:40px">GameVerse .gv documentation — package formatVersion 2। প্রশ্ন থাকলে Studio বা Admin page থেকে শুরু করুন।</p>
 </main>
