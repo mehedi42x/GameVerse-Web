@@ -413,11 +413,14 @@ function PublishReviews() {
       .finally(() => setLoading(false));
   }, [showDecided]);
   useEffect(load, [load]);
+  const [confirmId, setConfirmId] = useState("");
   const decide = async (r: ApiPublishReview, action: "approve" | "reject") => {
     const label = `${r.gameTitle ?? r.gameId} v${r.version ?? ""}`;
-    if (!window.confirm(action === "approve"
-      ? `Approve and publish ${label} for players?`
-      : `Reject ${label}? It stays unpublished.`)) return;
+    const key = `${r.id}:${action}`;
+    if (confirmId !== key) { setConfirmId(key); setNotice(action === "approve"
+      ? `Click “Confirm approve” to publish ${label}.`
+      : `Click “Confirm reject” to reject ${label}.`); return; }
+    setConfirmId("");
     setNotice(""); setError(""); setBusyId(r.id);
     try {
       if (action === "approve") await api.adminApprovePublish(r.id, notes[r.id] ?? "");
@@ -489,6 +492,7 @@ function PublishReviews() {
                     </div>
                   ) : <p className="adm-muted adm-small">No audit report attached.</p>
                 )}
+                {error && r.status === "pending" && <p className="adm-banner error" role="alert">{error}</p>}
                 {r.status === "pending" && (
                   <input aria-label={`Decision note for ${r.gameTitle ?? r.gameId}`}
                     placeholder="Decision note (shown to developer)…"
@@ -502,9 +506,9 @@ function PublishReviews() {
                 {r.status === "pending" && (<>
                   <button className="adm-btn small" disabled={busyId === r.id}
                     onClick={() => decide(r, "approve")}>
-                    {busyId === r.id ? "Working…" : "Approve + publish"}</button>
+                    {busyId === r.id ? "Working…" : confirmId === `${r.id}:approve` ? "Confirm approve" : "Approve + publish"}</button>
                   <button className="adm-btn small danger" disabled={busyId === r.id}
-                    onClick={() => decide(r, "reject")}>Reject</button>
+                    onClick={() => decide(r, "reject")}>{confirmId === `${r.id}:reject` ? "Confirm reject" : "Reject"}</button>
                 </>)}
               </div>
             </div>
