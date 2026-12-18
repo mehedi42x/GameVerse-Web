@@ -323,17 +323,52 @@ function Games() {
   );
 }
 
-/** Admin-only fast lane: upload a compiled .gv, game goes live at once. */
+/** Admin-only fast lane: upload a compiled .gv, game goes live at once.
+ *  Pick an existing published game to replace its live version, or
+ *  "New game" to create one. An optional banner image becomes the
+ *  game's thumbnail (catalogue card + details hero). */
 function GvUpload() {
   const [file, setFile] = useState<File | null>(null);
+  const [banner, setBanner] = useState<File | null>(null);
+  const [bannerPreview, setBannerPreview] = useState("");
+  const [games, setGames] = useState<ApiGame[] | null>(null);
+  const [gamesError, setGamesError] = useState("");
+  const [gameId, setGameId] = useState(""); // "" = new game
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
-  const [gameId, setGameId] = useState("");
   const [version, setVersion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [inputsKey, setInputsKey] = useState(0); // remount file inputs to clear them
+
+  const loadGames = useCallback(() => {
+    api.games()
+      .then((r) => { setGames(r.games); setGamesError(""); })
+      .catch((e) => setGamesError(errMsg(e, "Game list")));
+  }, []);
+  useEffect(loadGames, [loadGames]);
+  useEffect(() => () => {
+    if (bannerPreview) URL.revokeObjectURL(bannerPreview);
+  }, [bannerPreview]);
+
+  const selected = games?.find((g) => g.id === gameId) ?? null;
+  const pickGame = (id: string) => {
+    setGameId(id);
+    const game = games?.find((g) => g.id === id);
+    if (game) setTitle(game.title); // prefill, still editable
+  };
+  const pickBanner = (f: File | null) => {
+    if (f && f.size > 5 * 1024 * 1024) {
+      setError("Banner image must be 5MB or smaller.");
+      return;
+    }
+    setError("");
+    setBanner(f);
+    setBannerPreview(f ? URL.createObjectURL(f) : "");
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) { setError("Choose a .gv file first."); return; }
@@ -343,14 +378,19 @@ function GvUpload() {
     setBusy(true); setError(""); setNotice("");
     try {
       const r = await api.adminGvUpload(file,
-        { title, description, category, gameId, version });
+        { title, description, category, gameId, version, banner });
       setNotice(
-        `“${r.game.title}” v${r.version.version} is live now ` +
-        `(game ${r.game.id}${r.game.isNew ? ", new game" : ""}` +
+        `“${r.game.title}” v${r.version.version} is live now — ` +
+        (r.game.updatedExisting
+          ? "the existing game was updated and its previous live version replaced"
+          : "published as a new game") +
+        (banner && r.game.bannerUrl ? ", banner image set" : "") +
         `${r.version.versionAdjusted
-          ? `, version auto-bumped from ${r.version.requestedVersion}` : ""}` +
-        `, no audit). Players can download it immediately.`);
-      setFile(null);
+          ? ` (version auto-bumped from ${r.version.requestedVersion})` : ""}` +
+        `, no audit. Players can download it immediately.`);
+      setFile(null); setBanner(null); setBannerPreview("");
+      setInputsKey((k) => k + 1);
+      loadGames(); // refresh current versions / banners in the picker
     } catch (err) { setError(errMsg(err, "Direct .gv upload")); }
     finally { setBusy(false); }
   };
@@ -364,12 +404,63 @@ function GvUpload() {
       <Notice msg={notice} />
       {error && <ErrorBox msg={error} />}
       <form className="adm-form" onSubmit={submit}>
+        <label>Game
+          <select value={gameId} disabled={games === null && !gamesError}
+            onChange={(e) => pickGame(e.target.value)}>
+            <option value="">New game</option>
+            {(games ?? []).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}{g.current_version ? ` (v${g.current_version})` : ""} — update
+              </option>
+            ))}
+          </select>
+        </label>
+        {games === null && !gamesError && (
+          <p className="adm-muted adm-small">Loading existing games…</p>)}
+        {gamesError && (
+          <p className="adm-muted adm-small">
+            Couldn't load the existing games list ({gamesError}) — you can
+            still upload as a new game.</p>)}
+        {selected && (
+          <p className="adm-muted adm-small">
+            Updating “{selected.title}”
+            {selected.current_version
+              ? ` — the new version will replace the current live version v${selected.current_version}`
+              : " — the new version will replace the current live version"}.
+            Players get the new version; the game keeps its page, plays
+            and banner{selected.thumbnail_url && !banner
+              ? " (current banner below is kept unless you pick a new one)"
+              : ""}.</p>)}
         <label>.gv file
-          <input type="file" accept=".gv,.gvpkg" required
+          <input key={`gv-${inputsKey}`} type="file" accept=".gv,.gvpkg" required
             onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         {file && <p className="adm-muted adm-small">
           {file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB</p>}
+        <label>Banner image (optional — PNG, JPEG or WebP, max 5MB)
+          <input key={`banner-${inputsKey}`} type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => pickBanner(e.target.files?.[0] ?? null)} />
+        </label>
+        <p className="adm-muted adm-small">
+          The banner is shown on the game card and at the top of the game
+          details page in the app and on the website.</p>
+        {bannerPreview ? (
+          <>
+            <img className="adm-banner-preview" src={bannerPreview}
+              alt="New banner preview" />
+            <p className="adm-muted adm-small">
+              New banner: {banner?.name} ·{" "}
+              {banner ? (banner.size / (1024 * 1024)).toFixed(2) : "0"} MB</p>
+          </>
+        ) : selected?.thumbnail_url ? (
+          <>
+            <img className="adm-banner-preview" src={selected.thumbnail_url}
+              alt={`Current banner of ${selected.title}`} />
+            <p className="adm-muted adm-small">
+              Current banner — kept if you don't pick a new one.</p>
+          </>
+        ) : null}
         <label>Title (optional — from the package if empty)
           <input value={title} onChange={(e) => setTitle(e.target.value)}
             placeholder="Game title" maxLength={80} />
@@ -383,16 +474,14 @@ function GvUpload() {
           <input value={category} onChange={(e) => setCategory(e.target.value)}
             placeholder="adventure" />
         </label>
-        <label>Existing game ID to update (optional)
-          <input value={gameId} onChange={(e) => setGameId(e.target.value)}
-            placeholder="Leave empty for a new game" />
-        </label>
         <label>Version override (optional, e.g. 1.0.0)
           <input value={version} onChange={(e) => setVersion(e.target.value)}
             placeholder="From the package if empty" />
         </label>
         <button className="adm-btn block" type="submit" disabled={busy || !file}>
-          {busy ? "Uploading…" : "Upload .gv & publish live"}
+          {busy ? "Uploading…"
+            : selected ? `Upload .gv & update “${selected.title}” live`
+            : "Upload .gv & publish live"}
         </button>
         <p className="adm-muted adm-small">
           Only an admin account can use this — the server checks the

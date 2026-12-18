@@ -182,6 +182,22 @@ input[type="search"], input[type="email"], input[type="password"],
   border: 1px solid var(--adm-border);
 }
 input::placeholder { color: #6b7490; }
+.adm-form {
+  display: flex; flex-direction: column; gap: .9rem;
+  max-width: 560px; background: var(--adm-panel);
+  border: 1px solid var(--adm-border); border-radius: 16px; padding: 1.4rem;
+}
+.adm-form label {
+  display: flex; flex-direction: column; gap: .35rem;
+  font-weight: 600; font-size: .92rem;
+}
+.adm-form input:not([type="file"]), .adm-form select {
+  padding: .62rem .85rem; border-radius: 10px; width: 100%;
+  background: var(--adm-panel-2, var(--adm-panel)); color: var(--adm-text);
+  border: 1px solid var(--adm-border); font-weight: 400;
+}
+.adm-form input[type="file"] { font-weight: 400; color: var(--adm-muted); }
+.adm-form p { margin: 0; }
 .adm-check {
   display: inline-flex; align-items: center; gap: .5rem;
   margin-bottom: 1rem; color: var(--adm-muted); cursor: pointer; font-size: .92rem;
@@ -228,4 +244,9 @@ input::placeholder { color: #6b7490; }
   .adm-head { flex-wrap: wrap; }
   .adm-row { flex-wrap: wrap; }
   .adm-gate-card { padding: 1.5rem; }
+}
+
+.adm-banner-preview {
+  display: block; max-width: 100%; max-height: 180px; object-fit: cover;
+  border-radius: 12px; border: 1px solid var(--adm-border);
 }

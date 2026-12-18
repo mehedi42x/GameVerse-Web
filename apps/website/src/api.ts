@@ -40,7 +40,8 @@ export interface ApiSupportTicket extends LooseRow {
 }
 export interface ApiAdminGvUpload {
   ok: boolean; published: boolean; live: boolean; auditSkipped: boolean;
-  game: { id: string; title: string; status: string; isNew: boolean };
+  game: { id: string; title: string; status: string; isNew: boolean;
+    updatedExisting: boolean; bannerUrl: string | null };
   version: {
     id: string; version: string; status: string;
     requestedVersion: string; versionAdjusted: boolean;
@@ -371,12 +372,17 @@ export const api = {
   adminGvUpload: async (file: File, fields: {
     title?: string; description?: string; category?: string;
     gameId?: string; version?: string;
+    /** Banner image (PNG/JPEG/WebP, max 5MB) shown on the game
+     *  card + details hero; omit to keep the current banner. */
+    banner?: File | null;
   } = {}): Promise<ApiAdminGvUpload> => {
+    const { banner, ...textFields } = fields;
     const form = new FormData();
     form.set("package", file);
-    for (const [k, v] of Object.entries(fields)) {
+    for (const [k, v] of Object.entries(textFields)) {
       if (v && v.trim() !== "") form.set(k, v.trim());
     }
+    if (banner) form.set("banner", banner);
     const token = getToken();
     const res = await fetch(`${API}/api/admin/gv-upload`, {
       method: "POST",
