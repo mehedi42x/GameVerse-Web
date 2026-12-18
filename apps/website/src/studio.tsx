@@ -171,11 +171,23 @@ interface SceneRuntime {
     interestRadius?: number; [extra: string]: unknown };
   save?: { enabled?: boolean; version?: number | string;
     include?: unknown; [extra: string]: unknown };
-  /** Bounded character declaration only: optional speed/scale tuning,
-   *  design {tint "#RRGGBB", parts[<=64]} and animations
-   *  {name: {speed, bob, lean, spin, duration}}; model/rig/movement
-   *  stay platform-controlled. */
+  /** Bounded character declaration only: optional speed/scale/jump/
+   *  gravity/health tuning, autoJump/canSit/canProne toggles, dynamic
+   *  speedRule (canonical) or flat speedVariable/speedPerPoint/
+   *  maxWalkSpeed alias, design {tint "#RRGGBB", parts[<=64]} and
+   *  animations {name: {speed, bob, lean, spin, duration}};
+   *  model/rig/movement stay platform-controlled. Ranges mirror the
+   *  backend CHARACTER_RANGES / native clamps exactly. */
   character?: { walkSpeed?: number; sprintSpeed?: number; scale?: number;
+    jumpHeight?: number; jumpPower?: number; useJumpPower?: boolean;
+    gravity?: number; maxHealth?: number; health?: number;
+    healthRegenPerSec?: number;
+    autoJump?: boolean; canSit?: boolean; canProne?: boolean;
+    speedRule?: { variable: string; perPoint: number;
+      baseSpeed?: number; maxSpeed: number;
+      appliesTo?: "walk" | "sprint" | "both" };
+    speedVariable?: string; speedPerPoint?: number;
+    maxWalkSpeed?: number;
     design?: { tint?: string; parts?: Array<{ shape: string;
       x?: number; y?: number; z?: number; sx?: number; sy?: number;
       sz?: number; color?: string; texture?: string; pitch?: number;
@@ -1298,20 +1310,93 @@ function validateRuntime(rt: SceneRuntime | undefined): string[] {
     const ch = rec(rt.character);
     if (!ch) e.push("Runtime: character must be an object.");
     else {
+      const charKeys = ["walkSpeed", "sprintSpeed", "scale",
+        "jumpHeight", "jumpPower", "useJumpPower", "gravity",
+        "maxHealth", "health", "healthRegenPerSec", "autoJump",
+        "canSit", "canProne", "speedRule", "speedVariable",
+        "speedPerPoint", "maxWalkSpeed", "design", "animations"];
       for (const key of Object.keys(ch)) {
-        if (!["walkSpeed", "sprintSpeed", "scale", "design",
-          "animations"].includes(key))
+        if (!charKeys.includes(key))
           e.push(`Runtime: character.${key} is not allowed `
-            + "(walkSpeed, sprintSpeed, scale, design, animations only).");
+            + `(${charKeys.join(", ")} only).`);
       }
+      // Same ranges as backend CHARACTER_RANGES / native clamps.
       const ranges: Record<string, [number, number]> = {
-        walkSpeed: [0.5, 12], sprintSpeed: [0.5, 20], scale: [0.5, 2.5],
+        walkSpeed: [0, 50], sprintSpeed: [0, 50], scale: [0.5, 2.5],
+        jumpHeight: [0, 10], jumpPower: [0, 30], gravity: [0, 100],
+        maxHealth: [1, 1000000], health: [0, 1000000],
+        healthRegenPerSec: [-1000, 1000],
+        speedPerPoint: [-10, 10], maxWalkSpeed: [0, 50],
       };
       for (const [field, [lo, hi]] of Object.entries(ranges)) {
         const v = ch[field];
         if (v !== undefined && (typeof v !== "number"
           || !Number.isFinite(v) || v < lo || v > hi))
           e.push(`Runtime: character.${field} must be a number ${lo}-${hi}.`);
+      }
+      if (typeof ch.health === "number"
+        && typeof ch.maxHealth === "number"
+        && ch.health > ch.maxHealth)
+        e.push("Runtime: character.health must be <= "
+          + "character.maxHealth.");
+      for (const field of ["useJumpPower", "autoJump", "canSit",
+        "canProne"]) {
+        if (ch[field] !== undefined && typeof ch[field] !== "boolean")
+          e.push(`Runtime: character.${field} must be a boolean.`);
+      }
+      if (ch.speedVariable !== undefined
+        && (typeof ch.speedVariable !== "string"
+          || ch.speedVariable.length > 96
+          || !/^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)*$/
+            .test(ch.speedVariable)))
+        e.push("Runtime: character.speedVariable must be a variable "
+          + "name or dotted identifier path (no file path).");
+      if (ch.speedRule !== undefined) {
+        const rule = rec(ch.speedRule);
+        if (!rule)
+          e.push("Runtime: character.speedRule must be an object "
+            + "{variable, perPoint, maxSpeed}.");
+        else {
+          for (const key of Object.keys(rule)) {
+            if (!["variable", "perPoint", "baseSpeed", "maxSpeed",
+              "appliesTo"].includes(key))
+              e.push(`Runtime: character.speedRule.${key} is not part `
+                + "of the speed rule schema (variable, perPoint, "
+                + "baseSpeed, maxSpeed, appliesTo).");
+          }
+          if (typeof rule.variable !== "string"
+            || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(rule.variable))
+            e.push("Runtime: character.speedRule.variable must be a "
+              + "runtime variable name (no path).");
+          if (typeof rule.perPoint !== "number"
+            || !Number.isFinite(rule.perPoint)
+            || rule.perPoint <= 0 || rule.perPoint > 5)
+            e.push("Runtime: character.speedRule.perPoint must be a "
+              + "number > 0 and <= 5.");
+          if (rule.maxSpeed === undefined)
+            e.push("Runtime: character.speedRule.maxSpeed is required: "
+              + "dynamic speed must declare a bounded maximum.");
+          for (const field of ["baseSpeed", "maxSpeed"]) {
+            const v = rule[field];
+            if (v !== undefined && (typeof v !== "number"
+              || !Number.isFinite(v) || v < 0 || v > 50))
+              e.push(`Runtime: character.speedRule.${field} must be `
+                + "a number 0-50.");
+          }
+          if (rule.appliesTo !== undefined
+            && !["walk", "sprint", "both"].includes(
+              rule.appliesTo as string))
+            e.push("Runtime: character.speedRule.appliesTo must be "
+              + "walk, sprint or both.");
+          const base = typeof rule.baseSpeed === "number"
+            ? rule.baseSpeed
+            : rule.appliesTo === "sprint"
+              ? (typeof ch.sprintSpeed === "number" ? ch.sprintSpeed : 6)
+              : (typeof ch.walkSpeed === "number" ? ch.walkSpeed : 4.2);
+          if (typeof rule.maxSpeed === "number" && rule.maxSpeed < base)
+            e.push("Runtime: character.speedRule.maxSpeed must be "
+              + `>= the base speed (${base}).`);
+        }
       }
       if (ch.design !== undefined) {
         const design = rec(ch.design);
