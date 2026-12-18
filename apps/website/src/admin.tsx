@@ -38,11 +38,12 @@ function looseText(row: LooseRow, keys: string[]): string {
     .map(String).join(" · ");
 }
 
-type Section = "dashboard" | "users" | "games" | "reviews" | "reports" | "audit" | "economy" | "security";
+type Section = "dashboard" | "users" | "games" | "gv" | "reviews" | "reports" | "audit" | "economy" | "security";
 const SECTIONS: Array<{ id: Section; label: string; icon: string }> = [
   { id: "dashboard", label: "Dashboard", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { id: "users", label: "Users", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" },
   { id: "games", label: "Games moderation", icon: "M6 12h4M8 10v4M15 13h.01M18 11h.01M17.3 5H6.7a4.7 4.7 0 0 0-4.6 5.6l1 5A3 3 0 0 0 6 18c.8 0 1.5-.3 2-.9L9.4 15h5.2l1.4 2.1c.5.6 1.2.9 2 .9a3 3 0 0 0 2.9-2.4l1-5A4.7 4.7 0 0 0 17.3 5z" },
+  { id: "gv", label: "Direct .gv upload", icon: "M12 16V4m0 0 4 4m-4-4L8 8M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" },
   { id: "reviews", label: "Publish approvals", icon: "M9 12l2 2 4-4m5 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" },
   { id: "reports", label: "Reports", icon: "M4 22V4c4-2 8 2 12 0v10c-4 2-8-2-12 0" },
   { id: "audit", label: "Audit log", icon: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" },
@@ -318,6 +319,86 @@ function Games() {
           );
         })}
       </div>
+    </>
+  );
+}
+
+/** Admin-only fast lane: upload a compiled .gv, game goes live at once. */
+function GvUpload() {
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
+  const [gameId, setGameId] = useState("");
+  const [version, setVersion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) { setError("Choose a .gv file first."); return; }
+    if (!/\.(gv|gvpkg)$/i.test(file.name)) {
+      setError("File must be a .gv package."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const r = await api.adminGvUpload(file,
+        { title, description, category, gameId, version });
+      setNotice(
+        `“${r.game.title}” v${r.version.version} is live now ` +
+        `(game ${r.game.id}${r.game.isNew ? ", new game" : ""}` +
+        `${r.version.versionAdjusted
+          ? `, version auto-bumped from ${r.version.requestedVersion}` : ""}` +
+        `, no audit). Players can download it immediately.`);
+      setFile(null);
+    } catch (err) { setError(errMsg(err, "Direct .gv upload")); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <SectionHead title="Direct .gv upload"
+        sub="Admin only. Upload a compiled .gv file and the game goes live immediately — no audit, no compile, no approval step." />
+      <p className="adm-muted adm-small">
+        Full guide: <a href="/gv.html" target="_blank" rel="noreferrer">.gv documentation (A to Z)</a> —
+        how to build, compile, verify and upload a .gv game.</p>
+      <Notice msg={notice} />
+      {error && <ErrorBox msg={error} />}
+      <form className="adm-form" onSubmit={submit}>
+        <label>.gv file
+          <input type="file" accept=".gv,.gvpkg" required
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {file && <p className="adm-muted adm-small">
+          {file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB</p>}
+        <label>Title (optional — from the package if empty)
+          <input value={title} onChange={(e) => setTitle(e.target.value)}
+            placeholder="Game title" maxLength={80} />
+        </label>
+        <label>Description (optional)
+          <input value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Short description" maxLength={2000} />
+        </label>
+        <label>Category slug (optional)
+          <input value={category} onChange={(e) => setCategory(e.target.value)}
+            placeholder="adventure" />
+        </label>
+        <label>Existing game ID to update (optional)
+          <input value={gameId} onChange={(e) => setGameId(e.target.value)}
+            placeholder="Leave empty for a new game" />
+        </label>
+        <label>Version override (optional, e.g. 1.0.0)
+          <input value={version} onChange={(e) => setVersion(e.target.value)}
+            placeholder="From the package if empty" />
+        </label>
+        <button className="adm-btn block" type="submit" disabled={busy || !file}>
+          {busy ? "Uploading…" : "Upload .gv & publish live"}
+        </button>
+        <p className="adm-muted adm-small">
+          Only an admin account can use this — the server checks the
+          signed-in account, not just this page. If the version already
+          exists, the patch number is bumped automatically.</p>
+      </form>
     </>
   );
 }
@@ -1021,6 +1102,7 @@ function AdminApp() {
         {section === "dashboard" && <Dashboard go={go} />}
         {section === "users" && <Users currentUserId={user.id} />}
         {section === "games" && <Games />}
+        {section === "gv" && <GvUpload />}
         {section === "reviews" && <PublishReviews />}
         {section === "reports" && <Reports />}
         {section === "audit" && <Audit />}

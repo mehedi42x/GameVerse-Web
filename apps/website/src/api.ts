@@ -38,6 +38,18 @@ export interface ApiSupportTicket extends LooseRow {
   id: string; subject?: string; category?: string; message?: string;
   status?: string; created_at?: string;
 }
+export interface ApiAdminGvUpload {
+  ok: boolean; published: boolean; live: boolean; auditSkipped: boolean;
+  game: { id: string; title: string; status: string; isNew: boolean };
+  version: {
+    id: string; version: string; status: string;
+    requestedVersion: string; versionAdjusted: boolean;
+    formatVersion: number; payloadFormat: number; entryScene: string;
+    contentHash: string; packageSize: number; packageSha256: string;
+    assetCount: number; storedOriginal: boolean;
+  };
+  warnings: string[];
+}
 export interface ApiAdminStats {
   users: number; developers: number; publishedGames: number;
   draftGames: number; openReports: number; openTickets: number;
@@ -353,6 +365,32 @@ export const api = {
   myTickets: () => call<{ tickets: ApiSupportTicket[] }>("/api/support/tickets"),
 
   adminStats: () => call<{ stats: ApiAdminStats }>("/api/admin/stats"),
+  // Admin direct .gv upload: compiled package goes live immediately
+  // (no audit, no publish review). Server re-checks is_admin on the
+  // session; this client only sends the file as multipart form data.
+  adminGvUpload: async (file: File, fields: {
+    title?: string; description?: string; category?: string;
+    gameId?: string; version?: string;
+  } = {}): Promise<ApiAdminGvUpload> => {
+    const form = new FormData();
+    form.set("package", file);
+    for (const [k, v] of Object.entries(fields)) {
+      if (v && v.trim() !== "") form.set(k, v.trim());
+    }
+    const token = getToken();
+    const res = await fetch(`${API}/api/admin/gv-upload`, {
+      method: "POST",
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    const data = (await res.json().catch(() => ({}))) as
+      { ok?: boolean; error?: string; code?: string } & ApiAdminGvUpload;
+    if (!res.ok || data.ok === false) {
+      throw new ApiError(data.error ?? `Upload failed (${res.status})`,
+        data.code, res.status, data as unknown as Record<string, unknown>);
+    }
+    return data;
+  },
   adminUsers: (search = "") =>
     call<{ users: ApiAdminUser[] }>(`/api/admin/users?search=${encodeURIComponent(search)}`),
   adminSuspendUser: (id: string, suspended: boolean) =>

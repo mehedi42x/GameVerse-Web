@@ -304,6 +304,7 @@ export default function App() {
           <h3>Creators</h3>
           <a href="/developers" onClick={link("/developers")}>Developers</a>
           <a href="/studio.html">Studio</a>
+          <a href="/gv.html">.gv Documentation</a>
           <a href="/wallet" onClick={link("/wallet")}>GV Wallet</a>
         </nav>
         <nav className="footerCol" aria-label="Support">

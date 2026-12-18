@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>.gv Game Package — সম্পূর্ণ Documentation | GameVerse</title>
+<meta name="description" content="GameVerse .gv game package: কীভাবে তৈরি, compile, verify ও admin upload করে সরাসরি live করতে হয় — A to Z নিয়মকানুন।">
+<style>
+:root{--bg:#0B0D12;--card:#151821;--card2:#1D2333;--text:#FFFFFF;--muted:#9298A5;--purple:#7657FF;--blue:#35C8FF;--border:#262c3d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.65}
+header{position:sticky;top:0;background:rgba(11,13,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;z-index:5}
+header a{color:var(--muted);text-decoration:none;font-size:14px}header a:hover{color:#fff}
+.logo{font-weight:800;font-size:18px;color:#fff}.logo span{background:linear-gradient(90deg,var(--purple),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+main{max-width:920px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:32px;line-height:1.25;margin:10px 0}h2{font-size:23px;margin:42px 0 10px;padding-top:18px;border-top:1px solid var(--border)}h3{font-size:17px;margin:24px 0 6px}
+p,li{color:#d7dae2}code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:.92em;color:var(--blue)}
+pre{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow-x:auto}pre code{background:none;padding:0;color:#e8eaf2}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px}th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--card2)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 18px;margin:14px 0}
+.warn{border-color:#8a6d1f;background:#221c0e}.ok{border-color:#1f6d4a;background:#0d2018}
+.toc{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 22px}.toc a{color:var(--blue);text-decoration:none}.toc li{margin:3px 0}
+.small{color:var(--muted);font-size:13.5px}.tag{display:inline-block;background:var(--card2);border-radius:999px;padding:1px 10px;font-size:12.5px;color:var(--muted)}
+footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:var(--muted);font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/">Game<span>Verse</span></a>
+  <a href="/">Home</a><a href="/studio.html">Studio</a><a href="/admin.html">Admin</a>
+  <span class="tag">.gv documentation</span>
+</header>
+<main>
+<h1>.gv Game Package — সম্পূর্ণ Documentation (A to Z)</h1>
+<p><code>.gv</code> হলো GameVerse-এর compiled game file। একটা <code>.gv</code> file-এর ভেতরেই পুরো game থাকে — scene, design, rules, logic declaration আর assets। App শুধু runtime host: game যা declare করে, app শুধু তাই চালায়। নতুন game publish করতে app update লাগে না।</p>
+<div class="card ok"><strong>সবচেয়ে সহজ পথ (Admin):</strong> <code>.gv</code> file তৈরি → Admin website বা APK থেকে upload → সাথে সাথে live। Audit নাই, compile নাই, approval নাই। বিস্তারিত <a href="#admin-upload" style="color:var(--blue)">নিচে</a>।</div>
+
+<div class="toc"><strong>সূচিপত্র</strong><ol>
+<li><a href="#what">.gv file কী, ভেতরে কী থাকে</a></li>
+<li><a href="#folder">Game folder তৈরি (manifest + scene + assets)</a></li>
+<li><a href="#manifest">manifest.json — সব field</a></li>
+<li><a href="#scene">scene.json — world, objects, composites</a></li>
+<li><a href="#logic">Game logic ও rules</a></li>
+<li><a href="#controls">Controls, character ও HUD নিয়ম</a></li>
+<li><a href="#multiplayer">Multiplayer, lobby, voice, chat</a></li>
+<li><a href="#economy">Economy (GV Coin / G Coin)</a></li>
+<li><a href="#compile">Compile: .gv তৈরি করা</a></li>
+<li><a href="#verify">Verify ও inspect</a></li>
+<li><a href="#admin-upload">Admin direct upload — সরাসরি live</a></li>
+<li><a href="#developer">Developer publish (সাধারণ পথ)</a></li>
+<li><a href="#limits">Limits ও নিষিদ্ধ জিনিস</a></li>
+<li><a href="#update">Update / নতুন version</a></li>
+<li><a href="#troubleshoot">সমস্যা হলে (troubleshooting)</a></li>
+<li><a href="#faq">FAQ</a></li>
+</ol></div>
+
+<h2 id="what">1. .gv file কী, ভেতরে কী থাকে</h2>
+<p><code>.gv</code> একটি binary, versioned, hash-verified container (formatVersion 2)। একই input দিলে byte-identical output হয় (deterministic)। ভেতরে থাকে:</p>
+<table><tr><th>Section</th><th>কী থাকে</th></tr>
+<tr><td>Manifest</td><td>Game-এর পরিচয়: id, title, version, category, entry scene, maxPlayers, permissions</td></tr>
+<tr><td>Declarations</td><td>Capabilities, runtime, systems, interactions, rules — host যাতে scene না পড়েই বুঝতে পারে game কী চায়</td></tr>
+<tr><td>Index + Assets</td><td>Scene JSON, texture, model, audio — raw bytes, প্রতিটার SHA-256 সহ</td></tr>
+<tr><td>Trailer</td><td>পুরো file-এর SHA-256 — এক byte বদলালেও verification fail</td></tr></table>
+<p class="small">পুরনো <code>.gvpkg</code> file একই container — এখনো verify, upload ও play হয়। নতুন build সবসময় <code>.gv</code> তৈরি করে।</p>
+
+<h2 id="folder">2. Game folder তৈরি</h2>
+<p>সর্বনিম্ন দরকার দুটি file:</p>
+<pre><code>my-game/
+  manifest.json   ← game-এর পরিচয় ও declaration
+  scene.json      ← world / map / design
+  thumbnail.webp  ← (ঐচ্ছিক) cover ছবি
+  assets/         ← (ঐচ্ছিক) texture, model, sound</code></pre>
+<p>Template থেকে শুরু করতে চাইলে:</p>
+<pre><code>python3 tools/new_project.py ~/my-game --title "My Game" --max-players 20</code></pre>
+
+<h2 id="manifest">3. manifest.json — সব field</h2>
+<pre><code>{
+  "id": "my-game",
+  "title": "My Game",
+  "version": "1.0.0",
+  "category": "adventure",
+  "entryScene": "scene.json",
+  "maxPlayers": 20,
+  "sceneFormat": "3d",
+  "description": "Short description",
+  "runtime": { "version": 1, "capabilities": ["multiplayer", "save"] },
+  "rules": { "winCondition": "open-ended", "timerSec": 0 },
+  "logic": { "language": "cpp", "source": "main.cpp" }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>id</code></td><td>Unique game id (ছোট হাতের, hyphen চলবে)। একবার publish হলে বদলাবেন না — update একই id-তে হয়।</td></tr>
+<tr><td><code>title</code></td><td>Game-এর নাম, player যা দেখবে।</td></tr>
+<tr><td><code>version</code></td><td><code>x.y.z</code> format বাধ্যতামূলক (যেমন 1.0.0, 2.9.5)।</td></tr>
+<tr><td><code>category</code></td><td>Category slug, যেমন adventure, farming, obby, racing, simulator।</td></tr>
+<tr><td><code>entryScene</code></td><td>প্রথম scene file-এর নাম, সাধারণত <code>scene.json</code>। File-টি folder-এ থাকতেই হবে।</td></tr>
+<tr><td><code>maxPlayers</code></td><td>Lobby size <strong>developer নিজে ঠিক করে, 1–50</strong>। Platform কখনো hardcode করে না।</td></tr>
+<tr><td><code>capabilities</code></td><td>Game যেসব system ব্যবহার করে শুধু সেগুলো declare করুন (multiplayer, save, economy, inventory…)। Declare না করলে host দেবে না।</td></tr>
+<tr><td><code>logic</code></td><td>Logic source declare করা হয়, package-এর ভেতরে native code ঢোকে না (নিরাপত্তা)।</td></tr></table>
+
+<h2 id="scene">4. scene.json — world, objects, composites</h2>
+<p>Scene-এ পুরো design declare করা হয়। App কোনো game-এর design আগে থেকে জানে না — package যা declare করে, generic renderer শুধু primitive (box, sphere, cone, cylinder, segment) দিয়ে তাই আঁকে। তাই যেকোনো genre — open world, survival, fighting, shooting, farming, parkour — app না ছুঁয়েই চলবে।</p>
+<pre><code>{
+  "format": "3d",
+  "version": 4,
+  "name": "My Game",
+  "spawn": { "x": 0, "y": 1, "z": 0 },
+  "sky": { "color": "#87ceeb", "fog": 120 },
+  "bounds": { "minX": -60, "maxX": 60, "minZ": -60, "maxZ": 60 },
+  "objects": [ ... ],
+  "composites": { ... },
+  "interactions": { ... },
+  "runtime": { ... }
+}</code></pre>
+<ul>
+<li><strong>spawn</strong> — player কোথায় নামবে।</li>
+<li><strong>objects</strong> — map-এর সব জিনিস: position, size, color/texture, solid কিনা। Solid object-এর ভেতর player ঢুকতে পারে না।</li>
+<li><strong>composites</strong> — নিজের design নিজে বানান: store, house, tree, plot — primitive parts জোড়া দিয়ে একবার define করে বারবার ব্যবহার। App-কে শেখাতে হয় না কোনটা দোকান, কোনটা গাছ।</li>
+<li><strong>interactions</strong> — কী focus/select করা যাবে, কখন buy/seed/collect option আসবে — এটা পুরোপুরি game-এর concept, app-এর না। Scene-এ declare করুন, app শুধু দেখাবে।</li>
+<li><strong>runtime</strong> — variables, formulas, entities, events, HUD declaration, save, multiplayer setting।</li>
+</ul>
+<div class="card"><strong>Map loading:</strong> Map একবার load হয়ে phone-এর RAM অনুযায়ী resident থাকে — খেলার মধ্যে বারবার load/delete হয় না। বড় map হলেও resident অংশ render হয়, camera-র বাইরের অংশ culling দিয়ে বাদ যায়। Quality কমানো হয় না।</div>
+
+<h2 id="logic">5. Game logic ও rules</h2>
+<ul>
+<li>সব game formula, rule, win/lose condition package-এর ভেতরে থাকে — app-এর ভেতরে কোনো game-এর সূত্র থাকে না।</li>
+<li>C/C++ logic Studio-তে লেখা হয়, platform-এর safe sandbox-এ compile হয়। Package-এ native code সরাসরি ঢোকে না।</li>
+<li>Filesystem, network, process access নাই। শুধু declared capability-র host API পাওয়া যায়।</li>
+<li>External texture/model/sound asset ব্যবহার করা যাবে; logic থাকবে declared source-এ।</li>
+</ul>
+
+<h2 id="controls">6. Controls, character ও HUD নিয়ম</h2>
+<table><tr><th>জিনিস</th><th>নিয়ম</th></tr>
+<tr><td>Default character</td><td>শুধু Boy ও Girl — platform-controlled। Movement, animation, speed default engine-এর। Developer চাইলে per-game walk/sprint speed ও character scale tune করতে পারে, না করলে default-ই থাকবে।</td></tr>
+<tr><td>Default buttons</td><td>Joystick, Run, Jump, Sit, Lie, chat, mic, speaker, settings — engine-controlled, developer বদলাতে পারে না। Button চেপে finger না উঠিয়ে drag করলে camera-ও ঘোরে।</td></tr>
+<tr><td>Extra buttons</td><td>Developer package-এ extra button declare করতে পারে (mobile-এ touch button, desktop-এ declared key দিয়ে চলবে)।</td></tr>
+<tr><td>Platform controls</td><td>Mobile-এ touch buttons, Windows/desktop-এ keyboard/mouse — একই package, platform নিজে বেছে নেয়।</td></tr>
+<tr><td>HUD design</td><td>Gameplay screen পরিষ্কার থাকবে: chat top-left, settings top-right। Contextual action button-এর icon game declare করে।</td></tr></table>
+
+<h2 id="multiplayer">7. Multiplayer, lobby, voice, chat</h2>
+<ul>
+<li>Lobby size developer-এর পছন্দ, 1–50 (manifest-এর <code>maxPlayers</code>)।</li>
+<li>Proximity voice শুধু একই lobby-র player-দের মধ্যে। Room text chat lobby-র ভেতরে।</li>
+<li>Play with Friend + Private toggle: Private on থাকলে শুধু invited player, off থাকলে random player-ও ঢুকতে পারে (max পর্যন্ত)।</li>
+<li>অন্য player-এর নাম তার মাথার উপরে ভাসে; নিজের নাম দেখা যায় না।</li>
+<li>Server-authoritative multiplayer-ই লক্ষ্য — score/economy-র মতো গুরুত্বপূর্ণ হিসাব server-এ যাচাই হয়।</li>
+</ul>
+
+<h2 id="economy">8. Economy (GV Coin / G Coin)</h2>
+<ul>
+<li><strong>GV Coin</strong> — global currency, immutable ledger। Developer GV mint করতে পারে না।</li>
+<li><strong>G Coin</strong> — per-game currency, rate developer ঠিক করে (যেমন 1 GV = 100 Farm Coin)। G Coin আবার GV-তে বা অন্য game-এ নেওয়া যায় না।</li>
+<li>কোনো silent platform commission নাই। Real-money purchase ও payout এখন বন্ধ — চালু হবে শুধু owner approval ও verified provider এলে।</li>
+</ul>
+
+<h2 id="compile">9. Compile: .gv তৈরি করা</h2>
+<p>Builder হলো <code>tools/gvpack.py</code> — Python 3 standard library only। কোনো compiler, Node বা pip package লাগে না। PC, Mac, Linux, এমনকি phone-এর Termux-এও চলবে।</p>
+<pre><code># PC / Mac / Linux
+python3 tools/gvpack.py build ~/my-game --out my-game.gv
+
+# নাম না দিলে manifest থেকে নাম হবে: my-game-1.0.0.gv
+python3 tools/gvpack.py build ~/my-game</code></pre>
+<h3>Termux (Android phone-এ compile)</h3>
+<pre><code>pkg update
+pkg install python git
+git clone https://github.com/mehedi42x/GameVerse-Tools
+cd GameVerse-Tools
+python tools/gvpack.py build ~/my-game
+python tools/gvpack.py verify my-game-1.0.0.gv</code></pre>
+<p>Build-এর সময় builder যাচাই করে: entry scene আছে কিনা, version format, lobby size 1–50, capability list, path নিয়ম, protected path, file type ও size limit। ভুল থাকলে package তৈরি হবে না — error message-এ কারণ থাকবে।</p>
+
+<h2 id="verify">10. Verify ও inspect</h2>
+<pre><code>python3 tools/gvpack.py verify my-game.gv    # hash + structure যাচাই
+python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে দেখুন</code></pre>
+<p>Upload-এর আগে verify করে নিন। Hash মিললে বুঝবেন file অক্ষত আছে।</p>
+
+<h2 id="admin-upload">11. Admin direct upload — সরাসরি live</h2>
+<div class="card warn"><strong>শুধু Admin account-এর জন্য।</strong> Server signed-in account-এর admin status যাচাই করে — শুধু email দেখে বিশ্বাস করে না। Non-admin এই পথে publish করতে পারবে না।</div>
+<h3>পথ ১: Admin website</h3>
+<ol>
+<li><a href="/admin.html" style="color:var(--blue)">Admin website</a>-এ admin account দিয়ে login করুন।</li>
+<li><strong>Direct .gv upload</strong> section-এ যান।</li>
+<li><code>.gv</code> file বেছে নিন। Title, description, category, game ID, version — সব optional; খালি রাখলে package থেকে নেওয়া হবে।</li>
+<li><strong>Upload .gv &amp; publish live</strong> চাপুন — game সাথে সাথে live, player তখনই download করতে পারবে।</li>
+</ol>
+<h3>পথ ২: Android APK</h3>
+<ol>
+<li>APK-তে admin account দিয়ে login করুন।</li>
+<li>Profile → <strong>Admin → Upload .gv game</strong> (non-admin-এর কাছে এই row দেখাই যাবে না)।</li>
+<li><code>.gv</code> file choose করে <strong>Upload &amp; go live</strong> চাপুন। Progress % দেখা যাবে, শেষে “Live now” status আসবে।</li>
+</ol>
+<h3>Admin upload-এর নিয়ম</h3>
+<ul>
+<li>Audit, compile, approval — কিছুই লাগে না। Upload মানেই live।</li>
+<li>File size limit <strong>32 MB</strong>।</li>
+<li>Existing game ID দিলে ওই game update হবে; না দিলে নতুন game তৈরি হবে (manifest-এর id মিললে ওটাই update)।</li>
+<li>Version আগে থেকে থাকলে patch number auto-bump হবে (1.0.0 → 1.0.1), পুরনো version supersede হয়ে নতুনটা live থাকবে।</li>
+<li>তবুও container hash, protected-path আর scene validation থাকে — ভাঙা বা ভুয়া file live হবে না।</li>
+<li>প্রতিটা admin upload audit log-এ record থাকে।</li>
+</ul>
+
+<h2 id="developer">12. Developer publish (সাধারণ পথ)</h2>
+<p>সাধারণ developer-দের জন্য পথ হলো <a href="/studio.html" style="color:var(--blue)">GameVerse Studio</a>: একই account player + developer। Studio থেকে সরাসরি publish হয় — আলাদা করে API connect/update করতে হয় না। Publish-এর আগে automatic auditor check (security scan) ও admin approval লাগে। কোনো inbuilt game নাই — প্রতিটা game developer account থেকে publish হয়।</p>
+
+<h2 id="limits">13. Limits ও নিষিদ্ধ জিনিস</h2>
+<table><tr><th>বিষয়</th><th>Limit / নিয়ম</th></tr>
+<tr><td>Admin upload size</td><td>সর্বোচ্চ 32 MB</td></tr>
+<tr><td>Package builder</td><td>সর্বোচ্চ 500 file, মোট 100 MiB, প্রতি file 25 MiB, container 128 MiB</td></tr>
+<tr><td>Allowed asset type</td><td>json, js, png, jpg, jpeg, webp, glb, gltf, mp3, ogg, wav, txt, md</td></tr>
+<tr><td>Path নিয়ম</td><td>Relative path, forward slash, সর্বোচ্চ 256 character, <code>..</code> বা hidden segment নাই, case-colliding duplicate নাই</td></tr>
+<tr><td>Protected path (নিষিদ্ধ)</td><td><code>character/</code>, <code>characters/</code>, <code>engine/</code>, <code>protected/</code>, <code>boy.glb</code>, <code>girl.glb</code>, character-controller, animation-library — package কখনো character/movement/animation বা engine বদলাতে পারবে না</td></tr>
+<tr><td>Native code</td><td>Package-এর ভেতরে native binary ঢুকবে না; logic declared source-এ থাকে</td></tr>
+<tr><td>Default controls/character</td><td>Developer বদলাতে পারে না (extra button যোগ করা যায়)</td></tr></table>
+
+<h2 id="update">14. Update / নতুন version</h2>
+<ol>
+<li>Game folder-এ change করুন, manifest-এ version বাড়ান (যেমন 1.0.0 → 1.1.0)।</li>
+<li>আবার compile + verify করুন।</li>
+<li>Admin upload-এ একই game ID দিয়ে upload করুন (বা manifest id একই রাখুন) — নতুন version live হয়ে যাবে, পুরনোটা supersede হবে।</li>
+<li>Player-দের app update লাগবে না — game package server থেকে update হয়। নতুন APK লাগে শুধু নতুন engine capability এলে।</li>
+</ol>
+
+<h2 id="troubleshoot">15. সমস্যা হলে (troubleshooting)</h2>
+<table><tr><th>সমস্যা</th><th>কারণ / সমাধান</th></tr>
+<tr><td>Build fail: entry scene missing</td><td>manifest-এর <code>entryScene</code> file folder-এ নাই। নাম মিলিয়ে দেখুন।</td></tr>
+<tr><td>Build fail: version</td><td>Version <code>x.y.z</code> format-এ দিন (1.0.0)।</td></tr>
+<tr><td>Build fail: maxPlayers</td><td>1–50-এর মধ্যে integer দিন।</td></tr>
+<tr><td>Build fail: protected path</td><td>Character/engine file package-এ রাখা যাবে না — সরিয়ে ফেলুন।</td></tr>
+<tr><td>Upload fail: 32 MB-এর বেশি</td><td>Asset compress করুন (webp texture, ছোট audio), অপ্রয়োজনীয় file বাদ দিন।</td></tr>
+<tr><td>Upload fail: invalid file</td><td>আগে <code>gvpack.py verify</code> চালান; hash/structure ঠিক আছে কিনা দেখুন।</td></tr>
+<tr><td>Admin upload option দেখা যাচ্ছে না</td><td>Admin account দিয়ে login আছেন কিনা দেখুন। Non-admin-এর কাছে option থাকে না।</td></tr>
+<tr><td>Game live হয়েছে কিন্তু পুরনোটা দেখাচ্ছে</td><td>Version auto-bump হয়েছে কিনা notice-এ দেখুন; app-এ game আবার খুললে নতুন package download হবে।</td></tr></table>
+
+<h2 id="faq">16. FAQ</h2>
+<h3>.gv আর .gvpkg-এর পার্থক্য কী?</h3>
+<p>কোনো পার্থক্য নাই — একই container, শুধু extension বদলেছে। পুরনো <code>.gvpkg</code> এখনো চলবে, নতুন build <code>.gv</code> বানায়।</p>
+<h3>নতুন game-এর জন্য app update লাগবে?</h3>
+<p>না। Game package server থেকে আসে। App শুধু runtime — যেকোনো genre-র game app না ছুঁয়েই চলবে।</p>
+<h3>Character animation নিজে দিতে পারব?</h3>
+<p>Default Boy/Girl, তাদের movement ও animation platform-controlled। Character animation transfer-এর জন্য GLB/FBX লাগে — SVG/WebM/WebP দিয়ে হয় না।</p>
+<h3>Icon / ছবি / animation কোন format?</h3>
+<p>Icon-এর জন্য SVG, ছবির জন্য WebP, video animation-এর জন্য WebM, 3D model-এর জন্য GLB।</p>
+<h3>Admin ছাড়া direct live করা যাবে?</h3>
+<p>না। Direct live শুধু admin-এর জন্য। Developer-রা Studio দিয়ে publish করে, যেখানে audit + approval থাকে।</p>
+
+<p class="small" style="margin-top:40px">GameVerse .gv documentation — package formatVersion 2। প্রশ্ন থাকলে Studio বা Admin page থেকে শুরু করুন।</p>
+</main>
+<footer>GameVerse — .gv package documentation</footer>
+</body>
+</html>
