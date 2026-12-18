@@ -3062,6 +3062,21 @@ function Studio() {
             </select></label>
           {auditVersions.length === 0 &&
             <span className="muted">Deploy a version first to bind an audit to it.</span>}
+          {auditVersions.find((v) => v.id === auditVersionId)?.status === "in_review" && (
+            <button type="button" className="primary" disabled={auditBusy}
+              title="Request publish for this already-deployed version (no redeploy). Needs a PASS audit bound to it; then an admin approves."
+              onClick={async () => {
+                setAuditBusy(true); setError("");
+                try {
+                  const pr = await api.publishVersion(game.id, auditVersionId);
+                  setNotice(pr.published
+                    ? "Published — players get it in the app."
+                    : "Publish requested for the existing in-review version — an admin must approve it before players get it.");
+                  loadAuditReports(game.id);
+                } catch (e) { setError((e as Error).message); }
+                finally { setAuditBusy(false); }
+              }}>
+              {auditBusy ? "Working…" : "Request publish (existing version)"}</button>)}
         </div>
         {publishReviews.length > 0 && (
           <div>
