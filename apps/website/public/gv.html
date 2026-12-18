@@ -34,13 +34,27 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <p><code>.gv</code> হলো GameVerse-এর compiled game file। একটা <code>.gv</code> file-এর ভেতরেই পুরো game থাকে — scene, design, rules, logic declaration আর assets। App শুধু runtime host: game যা declare করে, app শুধু তাই চালায়। নতুন game publish করতে app update লাগে না।</p>
 <div class="card ok"><strong>সবচেয়ে সহজ পথ (Admin):</strong> <code>.gv</code> file তৈরি → Admin website বা APK থেকে upload → সাথে সাথে live। Audit নাই, compile নাই, approval নাই। বিস্তারিত <a href="#admin-upload" style="color:var(--blue)">নিচে</a>।</div>
 
+<div class="card"><strong>৫ ধাপে game live (Quick Start):</strong>
+<ol>
+<li>একটা folder বানান, ভেতরে <code>manifest.json</code> (game-এর নাম, id, version) আর <code>scene.json</code> (map, design, button) রাখুন। নিচের <a href="#example" style="color:var(--blue)">সম্পূর্ণ example</a> copy করে শুরু করতে পারেন।</li>
+<li>Map, object, character design, animation, action button — সব <code>scene.json</code>-এ declare করুন। App নিজে কিছু বানায় না, package যা বলে তাই চালায়।</li>
+<li>Compile করুন: <code>python3 tools/gvpack.py build ~/my-game</code> → <code>.gv</code> file তৈরি।</li>
+<li>Verify করুন: <code>python3 tools/gvpack.py verify my-game-1.0.0.gv</code></li>
+<li>Admin হলে সরাসরি upload করে live করুন (নতুন game হলে title + banner দিন; update হলে list থেকে game select করুন)। Developer হলে Studio থেকে publish করুন।</li>
+</ol>
+<p class="small">মনে রাখবেন: default character শুধু Boy/Girl, default button (joystick, Run, Jump, Sit, Lie, Action, chat, mic, speaker, settings) engine-এর — developer এগুলো বদলাতে পারে না। Developer যোগ করতে পারে: map/design, character-এর উপরে পোশাক/accessory, custom animation, আর extra action button।</p></div>
+
 <div class="toc"><strong>সূচিপত্র</strong><ol>
+<li><a href="#example">সম্পূর্ণ example game (copy করে শুরু করুন)</a></li>
 <li><a href="#what">.gv file কী, ভেতরে কী থাকে</a></li>
 <li><a href="#folder">Game folder তৈরি (manifest + scene + assets)</a></li>
 <li><a href="#manifest">manifest.json — সব field</a></li>
 <li><a href="#scene">scene.json — world, objects, composites</a></li>
 <li><a href="#logic">Game logic ও rules</a></li>
 <li><a href="#controls">Controls, character ও HUD নিয়ম</a></li>
+<li><a href="#character-design">Custom character design (পোশাক ও accessory)</a></li>
+<li><a href="#character-animations">Custom animations</a></li>
+<li><a href="#action-buttons">Action buttons (নিজের button)</a></li>
 <li><a href="#multiplayer">Multiplayer, lobby, voice, chat</a></li>
 <li><a href="#economy">Economy (GV Coin / G Coin)</a></li>
 <li><a href="#compile">Compile: .gv তৈরি করা</a></li>
@@ -52,6 +66,66 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li><a href="#troubleshoot">সমস্যা হলে (troubleshooting)</a></li>
 <li><a href="#faq">FAQ</a></li>
 </ol></div>
+
+<h2 id="example">সম্পূর্ণ example game (copy করে শুরু করুন)</h2>
+<p>নিচের দুটি file হুবহু copy করে একটা folder-এ রাখলেই compile হবে — এই example compile + verify করে পরীক্ষা করা হয়েছে। এতে আছে: মাটি (platform), বাড়ি ও গাছ (object), character-এর মাথায় টুপি (design), Wave animation, আর Wave action button।</p>
+<h3>manifest.json</h3>
+<pre><code>{
+  "id": "my-first-game",
+  "title": "My First Game",
+  "version": "1.0.0",
+  "category": "adventure",
+  "entryScene": "scene.json",
+  "maxPlayers": 20,
+  "sceneFormat": "3d",
+  "description": "Amar prothom GameVerse game",
+  "capabilities": ["multiplayer", "save"],
+  "permissions": [],
+  "rules": {},
+  "systems": {}
+}</code></pre>
+<h3>scene.json</h3>
+<pre><code>{
+  "format": "3d",
+  "version": 4,
+  "name": "My First Game",
+  "spawn": { "x": 0, "y": 2, "z": 0 },
+  "sky": { "color": "#87ceeb", "fog": 120 },
+  "bounds": { "minX": -30, "maxX": 30, "minZ": -30, "maxZ": 30 },
+  "platforms": [
+    { "x": 0, "y": 0, "z": 0, "w": 40, "d": 40, "h": 1,
+      "color": "#2e9e4f", "texture": "grass" }
+  ],
+  "objects": [
+    { "id": "house1", "type": "box", "x": 5, "y": 2, "z": -5,
+      "sx": 4, "sy": 3, "sz": 4, "color": "#c0392b", "solid": true },
+    { "id": "tree1", "type": "box", "x": -5, "y": 2.5, "z": -5,
+      "sx": 1, "sy": 5, "sz": 1, "color": "#27ae60", "solid": true }
+  ],
+  "runtime": {
+    "multiplayer": { "maxPlayers": 20 },
+    "character": {
+      "design": {
+        "tint": "#7657FF",
+        "parts": [
+          { "shape": "cone", "x": 0, "y": 0.62, "z": 0,
+            "sx": 0.9, "sy": 0.35, "sz": 0.9, "color": "#35C8FF" }
+        ]
+      },
+      "animations": {
+        "wave": { "speed": 1.5, "bob": 0.08, "spin": 180, "duration": 1.2 }
+      }
+    },
+    "actionButtons": [
+      { "id": "wave-btn", "label": "Wave", "icon": "👋",
+        "action": "wave", "animation": "wave", "key": "F" }
+    ]
+  }
+}</code></pre>
+<p>তারপর compile + verify:</p>
+<pre><code>python3 tools/gvpack.py build ~/my-first-game
+python3 tools/gvpack.py verify my-first-game-1.0.0.gv</code></pre>
+<p>নিজের game বানাতে শুধু <code>id</code>, <code>title</code> বদলে object যোগ করতে থাকুন। প্রতিটা field-এর নিয়ম নিচের section গুলোতে আছে।</p>
 
 <h2 id="what">1. .gv file কী, ভেতরে কী থাকে</h2>
 <p><code>.gv</code> একটি binary, versioned, hash-verified container (formatVersion 2)। একই input দিলে byte-identical output হয় (deterministic)। ভেতরে থাকে:</p>
@@ -130,12 +204,94 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <h2 id="controls">6. Controls, character ও HUD নিয়ম</h2>
 <table><tr><th>জিনিস</th><th>নিয়ম</th></tr>
 <tr><td>Default character</td><td>শুধু Boy ও Girl — platform-controlled। Movement, animation, speed default engine-এর। Developer চাইলে per-game walk/sprint speed ও character scale tune করতে পারে, না করলে default-ই থাকবে।</td></tr>
-<tr><td>Default buttons</td><td>Joystick, Run, Jump, Sit, Lie, chat, mic, speaker, settings — engine-controlled, developer বদলাতে পারে না। Button চেপে finger না উঠিয়ে drag করলে camera-ও ঘোরে।</td></tr>
-<tr><td>Extra buttons</td><td>Developer package-এ extra button declare করতে পারে (mobile-এ touch button, desktop-এ declared key দিয়ে চলবে)।</td></tr>
+<tr><td>Default buttons</td><td>Joystick, Run, Jump, Sit, Lie/Prone, Action, chat, mic, speaker, settings — engine-controlled, developer বদলাতে পারে না। <strong>Action button সবসময় Jump-এর বামে আর Prone/Lie-এর উপরে</strong> থাকে; game context label দিলে সেই লেখা, না দিলে "Action" দেখায়। যেকোনো button চেপে finger না উঠিয়ে drag করলে button active থেকেই camera-ও ঘোরে — যেমন Jump করা অবস্থায় বা বসে থাকা অবস্থায় drag করে camera ঘোরানো যায়।</td></tr>
+<tr><td>Extra buttons</td><td>Developer package-এ extra action button declare করতে পারে (mobile-এ round glass touch button, desktop-এ declared key দিয়ে চলবে) — বিস্তারিত <a href="#action-buttons" style="color:var(--blue)">Action buttons</a> section-এ। Character-এর পোশাক/design ও custom animation-এর জন্য <a href="#character-design" style="color:var(--blue)">Custom character design</a> ও <a href="#character-animations" style="color:var(--blue)">Custom animations</a> দেখুন।</td></tr>
 <tr><td>Platform controls</td><td>Mobile-এ touch buttons, Windows/desktop-এ keyboard/mouse — একই package, platform নিজে বেছে নেয়।</td></tr>
 <tr><td>HUD design</td><td>Gameplay screen পরিষ্কার থাকবে: chat top-left, settings top-right। Contextual action button-এর icon game declare করে।</td></tr></table>
 
-<h2 id="multiplayer">7. Multiplayer, lobby, voice, chat</h2>
+<h2 id="character-design">7. Custom character design — পোশাক ও accessory (<code>runtime.character.design</code>)</h2>
+<p>Default character শুধু <strong>Boy ও Girl</strong> — platform-controlled, package কখনো replace করতে পারবে না। Developer <code>runtime.character.design</code> দিয়ে protected Boy/Girl-এর <strong>উপরে overlay</strong> design পরাতে পারবে: টুপি, cape, armor, backpack ইত্যাদি। Part গুলো generic primitive (box/sphere/cone/cylinder/segment) দিয়ে declare করতে হয় — app শুধু primitive চেনে, design পুরোটাই package-এর। Player Boy/Girl যেটাই নিক, একই design দুজনের উপরেই বসে, অন্য player-দের গায়েও দেখা যায়।</p>
+<pre><code>{
+  "runtime": {
+    "character": {
+      "design": {
+        "tint": "#7657FF",
+        "parts": [
+          { "shape": "cone", "x": 0, "y": 0.62, "z": 0,
+            "sx": 0.9, "sy": 0.35, "sz": 0.9, "color": "#35C8FF" },
+          { "shape": "box", "x": 0, "y": 0.1, "z": -0.85,
+            "sx": 0.8, "sy": 0.7, "sz": 0.35, "color": "#151821" }
+        ]
+      }
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>design.tint</code></td><td>Part-এর default রঙ (<code>#RRGGBB</code>), যেখানে part-এর <code>color</code> হলো <code>$color</code>। Boy/Girl-এর body রঙ বদলায় না।</td></tr>
+<tr><td><code>design.parts</code></td><td>সর্বোচ্চ <strong>64টি</strong> part।</td></tr>
+<tr><td><code>part.shape</code></td><td><code>box</code> / <code>sphere</code> / <code>cone</code> / <code>cylinder</code> / <code>segment</code>।</td></tr>
+<tr><td><code>part.x/y/z</code>, <code>sx/sy/sz</code></td><td>Character box-এর fraction: box আকার (0.6, 1.7, 0.4) metre × character scale, centre পায়ের 0.85×scale উপরে। যেমন <code>y: 0.62</code> মানে মাথার কাছে। মান clamp হয়।</td></tr>
+<tr><td><code>part.color</code></td><td><code>#RRGGBB</code> অথবা <code>$color</code> (tint)। <code>pitch</code>, <code>seg</code>, <code>shade</code> ঐচ্ছিক।</td></tr></table>
+<div class="card warn"><strong>Design দিয়ে character বদলানো যাবে না।</strong> নিজের পুরো character model, rig বা movement package-এ দেওয়া যাবে না — design শুধু protected Boy/Girl-এর উপরে overlay। Part character-এর সাথে rigidly নড়ে, আলাদা bone follow করে না।</div>
+
+<h2 id="character-animations">8. Custom animations (<code>runtime.character.animations</code>)</h2>
+<p>Developer animation-এর ধরন declare করতে পারবে। প্রতিটা animation হলো protected pose-এর উপর generic modifier: গতি, লাফানো ভাব (bob), ঝোঁক (lean), ঘূর্ণন (spin)। নাম হতে পারে default pose (<code>idle/walk/run/jump/sit/prone/crawl</code> — ওই pose-এর style বদলাবে) অথবা নিজের নাম (যেমন <code>wave</code>, <code>dance</code>) — সেটা action button দিয়ে trigger হয়।</p>
+<pre><code>{
+  "runtime": {
+    "character": {
+      "animations": {
+        "run":   { "speed": 1.2, "lean": 10 },
+        "wave":  { "speed": 1.5, "bob": 0.08, "spin": 180, "duration": 1.2 },
+        "dance": { "bob": 0.15, "spin": 360, "duration": 2.0 }
+      }
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>speed</code></td><td>Pose চলার গতি, 0.25–3.0 clamp। Default 1.0।</td></tr>
+<tr><td><code>bob</code></td><td>উপরে-নিচে দোলা, metre-এ 0–0.3।</td></tr>
+<tr><td><code>lean</code></td><td>সামনে/পিছনে ঝোঁক, degree-তে −45 থেকে 45।</td></tr>
+<tr><td><code>spin</code></td><td>ঘূর্ণন, degree/second।</td></tr>
+<tr><td><code>duration</code></td><td>Trigger করা animation কত second চলবে, 0.1–5। শেষ হলে engine pose-এ ফিরে যায়।</td></tr></table>
+<ul>
+<li>Animation দিয়ে character সরানো বা speed বদলানো যাবে না — movement সবসময় engine-controlled।</li>
+<li>Trigger করার পথ: action button-এর <code>animation</code> field (পরের section)।</li>
+</ul>
+
+<h2 id="action-buttons">9. Action buttons — নিজের button (<code>runtime.actionButtons</code>)</h2>
+<p>Default buttons (joystick, Run, Jump, Sit, Lie, chat, mic, speaker, settings) engine-controlled — developer সেগুলো বদলাতে, সরাতে বা restyle করতে পারবে না। তার <strong>পাশাপাশি</strong> developer নিজের extra action button যোগ করতে পারবে, Roblox-এর মতো: mobile-এ round glass touch button, desktop-এ keyboard key। একই package, platform নিজে বেছে নেয় কোনটা দেখাবে।</p>
+<pre><code>{
+  "runtime": {
+    "actionButtons": [
+      { "id": "wave-btn",  "label": "Wave",  "icon": "👋",
+        "action": "wave",  "animation": "wave",  "key": "F" },
+      { "id": "dance-btn", "label": "Dance", "icon": "♪",
+        "action": "dance", "animation": "dance", "key": "G" },
+      { "id": "open-shop", "label": "Shop",
+        "action": "open-shop", "key": "B" }
+    ]
+  }
+}</code></pre>
+<p>একই button <code>runtime.hud.elements</code>-এ <code>kind: "button"</code> হিসেবেও declare করা যায় — দুটো পথেই একই button তৈরি হয়, field-ও একই:</p>
+<pre><code>{ "runtime": { "hud": { "elements": [
+  { "id": "wave-btn", "kind": "button", "label": "Wave", "icon": "👋",
+    "action": "wave", "animation": "wave", "key": "F" }
+] } } }</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>id</code></td><td>Button-এর unique id (বাধ্যতামূলক)। Protected id (<code>jump</code>, <code>run</code>, <code>sit</code>, <code>lie</code>, <code>context</code>, <code>joystick</code>, <code>camera</code>, <code>chat</code>, <code>mic</code>, <code>speaker</code>, <code>settings</code>, <code>exit</code>) ব্যবহার করা যাবে না — ওগুলো default button-এর।</td></tr>
+<tr><td><code>label</code></td><td>Button-এর ভেতরে দেখানো লেখা। ছোট label রাখুন (1–2 শব্দ) যাতে round button-এর ভেতরে ঠিকমতো বসে। না দিলে <code>id</code> দেখাবে।</td></tr>
+<tr><td><code>icon</code></td><td>ঐচ্ছিক ছোট glyph (1–2 character, যেমন emoji বা চিহ্ন) — label-এর উপরে button-এর ভেতরে দেখায়।</td></tr>
+<tr><td><code>action</code></td><td>Button চাপলে যে game action/event fire হবে তার id। না দিলে button-এর <code>id</code>-ই action হিসেবে যাবে। Game logic এই action ধরে নিজের নিয়ম চালায় — app কোনো game-এর formula জানে না।</td></tr>
+<tr><td><code>animation</code></td><td>ঐচ্ছিক: <code>runtime.character.animations</code>-এ declare করা animation-এর id। Button চাপলেই action-এর সাথে সাথে সেই animation-ও চলবে।</td></tr>
+<tr><td><code>key</code></td><td>Desktop keyboard-এর key: বড় হাতের একটা letter, digit বা <code>F1</code>–<code>F12</code> (যেমন <code>"F"</code>, <code>"1"</code>, <code>"F5"</code>)। Reserved engine key — <code>W</code>, <code>A</code>, <code>S</code>, <code>D</code>, <code>E</code>, Space, Shift — দেওয়া যাবে না, ওগুলো movement/jump/context-এর। একই key দুটো button-এ দেওয়া যাবে না।</td></tr></table>
+<ul>
+<li><strong>Mobile:</strong> প্রতিটা action button 64dp round glass button হিসেবে bottom-right default cluster (Sit/Jump/Lie)-এর <strong>উপরে stack</strong> হয়ে বসে — default button কখনো ঢাকা পড়ে না। সর্বোচ্চ <strong>8টি</strong> action button দেখানো হয়, declaration-এর order-এ।</li>
+<li><strong>Press আচরণ:</strong> touch-down-এর সাথে সাথেই action fire হয় (instant), button শুধু glow করে — scale বড়/ছোট হয় না। Finger না উঠিয়ে drag করলে button pressed থেকেই camera ঘোরে, default button-এর মতোই।</li>
+<li><strong>Desktop:</strong> declared <code>key</code> চাপলেই একই action + animation fire হয়। Keyboard ব্যবহার শুরু হলে touch default button লুকিয়ে যায় এবং action button-এর ভেতরে তার key-টা hint হিসেবে দেখায়।</li>
+<li>Button কোথায় বসবে সেটা engine ঠিক করে — package button-এর position, আকার বা style বদলাতে পারবে না, যাতে সব game-এ control একই রকম থাকে।</li>
+</ul>
+
+<h2 id="multiplayer">10. Multiplayer, lobby, voice, chat</h2>
 <ul>
 <li>Lobby size developer-এর পছন্দ, 1–50 (manifest-এর <code>maxPlayers</code>)।</li>
 <li>Proximity voice শুধু একই lobby-র player-দের মধ্যে। Room text chat lobby-র ভেতরে।</li>
@@ -144,14 +300,14 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li>Server-authoritative multiplayer-ই লক্ষ্য — score/economy-র মতো গুরুত্বপূর্ণ হিসাব server-এ যাচাই হয়।</li>
 </ul>
 
-<h2 id="economy">8. Economy (GV Coin / G Coin)</h2>
+<h2 id="economy">11. Economy (GV Coin / G Coin)</h2>
 <ul>
 <li><strong>GV Coin</strong> — global currency, immutable ledger। Developer GV mint করতে পারে না।</li>
 <li><strong>G Coin</strong> — per-game currency, rate developer ঠিক করে (যেমন 1 GV = 100 Farm Coin)। G Coin আবার GV-তে বা অন্য game-এ নেওয়া যায় না।</li>
 <li>কোনো silent platform commission নাই। Real-money purchase ও payout এখন বন্ধ — চালু হবে শুধু owner approval ও verified provider এলে।</li>
 </ul>
 
-<h2 id="compile">9. Compile: .gv তৈরি করা</h2>
+<h2 id="compile">12. Compile: .gv তৈরি করা</h2>
 <p>Builder হলো <code>tools/gvpack.py</code> — Python 3 standard library only। কোনো compiler, Node বা pip package লাগে না। PC, Mac, Linux, এমনকি phone-এর Termux-এও চলবে।</p>
 <pre><code># PC / Mac / Linux
 python3 tools/gvpack.py build ~/my-game --out my-game.gv
@@ -167,40 +323,54 @@ python tools/gvpack.py build ~/my-game
 python tools/gvpack.py verify my-game-1.0.0.gv</code></pre>
 <p>Build-এর সময় builder যাচাই করে: entry scene আছে কিনা, version format, lobby size 1–50, capability list, path নিয়ম, protected path, file type ও size limit। ভুল থাকলে package তৈরি হবে না — error message-এ কারণ থাকবে।</p>
 
-<h2 id="verify">10. Verify ও inspect</h2>
+<h2 id="verify">13. Verify ও inspect</h2>
 <pre><code>python3 tools/gvpack.py verify my-game.gv    # hash + structure যাচাই
 python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে দেখুন</code></pre>
 <p>Upload-এর আগে verify করে নিন। Hash মিললে বুঝবেন file অক্ষত আছে।</p>
 
-<h2 id="admin-upload">11. Admin direct upload — সরাসরি live</h2>
+<h2 id="admin-upload">14. Admin direct upload — সরাসরি live</h2>
 <div class="card warn"><strong>শুধু Admin account-এর জন্য।</strong> Server signed-in account-এর admin status যাচাই করে — শুধু email দেখে বিশ্বাস করে না। Non-admin এই পথে publish করতে পারবে না।</div>
 <h3>পথ ১: Admin website</h3>
 <ol>
 <li><a href="/admin.html" style="color:var(--blue)">Admin website</a>-এ admin account দিয়ে login করুন।</li>
 <li><strong>Direct .gv upload</strong> section-এ যান।</li>
-<li><code>.gv</code> file বেছে নিন। Title, description, category, game ID, version — সব optional; খালি রাখলে package থেকে নেওয়া হবে।</li>
+<li><strong>নতুন game হলে:</strong> "New game" select করে <strong>title ও banner image দিন</strong> (banner game card আর game details-এর উপরে দেখাবে), তারপর <code>.gv</code> file বেছে upload করুন। প্রথম version হবে <code>1.0.0</code>।</li>
+<li><strong>Update হলে:</strong> list থেকে game select করুন — list-এ শুধু game-এর <strong>নাম আর current version</strong> দেখাবে (যেমন "FarmVerse (v2.9.5) — update")। তারপর নতুন <code>.gv</code> file select করে upload দিলেই সরাসরি update — নতুন version পুরনো live version-কে replace করবে, game-এর page, plays আর banner থেকে যাবে। চাইলে নতুন banner-ও বেছে দিতে পারেন; না দিলে পুরনো banner-ই থাকবে।</li>
 <li><strong>Upload .gv &amp; publish live</strong> চাপুন — game সাথে সাথে live, player তখনই download করতে পারবে।</li>
 </ol>
 <h3>পথ ২: Android APK</h3>
 <ol>
 <li>APK-তে admin account দিয়ে login করুন।</li>
 <li>Profile → <strong>Admin → Upload .gv game</strong> (non-admin-এর কাছে এই row দেখাই যাবে না)।</li>
+<li>Website-এর মতোই: নতুন game হলে title + banner, update হলে list থেকে নাম+version দেখে game select করুন।</li>
 <li><code>.gv</code> file choose করে <strong>Upload &amp; go live</strong> চাপুন। Progress % দেখা যাবে, শেষে “Live now” status আসবে।</li>
 </ol>
+<h3>Banner-এর নিয়ম</h3>
+<ul>
+<li>Banner image: PNG, JPEG বা WebP, সর্বোচ্চ 5 MB। Upload-এর আগে preview দেখা যাবে।</li>
+<li>Banner দেখাবে game card-এ আর game details page-এর উপরের hero অংশে — player game খোলার আগেই এই ছবি দেখবে, তাই পরিষ্কার, বড় করে game-এর নাম/দৃশ্য থাকা ছবি দিন।</li>
+<li>Update-এর সময় নতুন banner না দিলে পুরনোটাই থেকে যাবে।</li>
+</ul>
+<h3>Version কীভাবে বাড়ে</h3>
+<ul>
+<li>প্রথম upload/deploy: <code>1.0.0</code> থেকে শুরু।</li>
+<li>প্রতি update-এ version এক ধাপ করে বাড়ে: <code>1.0.0 → 1.0.1 → 1.0.2 → …</code> একই version আবার upload দিলে system নিজে পরের patch number বসিয়ে দেবে, আপনাকে হিসাব রাখতে হবে না।</li>
+<li>বড় update হলে নিজে version বাড়িয়ে দিতে পারেন (যেমন <code>1.1.0</code> বা <code>2.0.0</code>) — সেটাই live হবে।</li>
+</ul>
 <h3>Admin upload-এর নিয়ম</h3>
 <ul>
 <li>Audit, compile, approval — কিছুই লাগে না। Upload মানেই live।</li>
 <li>File size limit <strong>32 MB</strong>।</li>
-<li>Existing game ID দিলে ওই game update হবে; না দিলে নতুন game তৈরি হবে (manifest-এর id মিললে ওটাই update)।</li>
-<li>Version আগে থেকে থাকলে patch number auto-bump হবে (1.0.0 → 1.0.1), পুরনো version supersede হয়ে নতুনটা live থাকবে।</li>
+<li>List থেকে existing game select করলে ওই game-ই update হবে; "New game" select করলে নতুন game তৈরি হবে (title + banner দিন)।</li>
+<li>Version আগে থেকে থাকলে patch number auto-bump হবে (1.0.0 → 1.0.1 → 1.0.2), পুরনো version supersede হয়ে নতুনটা live থাকবে।</li>
 <li>তবুও container hash, protected-path আর scene validation থাকে — ভাঙা বা ভুয়া file live হবে না।</li>
 <li>প্রতিটা admin upload audit log-এ record থাকে।</li>
 </ul>
 
-<h2 id="developer">12. Developer publish (সাধারণ পথ)</h2>
+<h2 id="developer">15. Developer publish (সাধারণ পথ)</h2>
 <p>সাধারণ developer-দের জন্য পথ হলো <a href="/studio.html" style="color:var(--blue)">GameVerse Studio</a>: একই account player + developer। Studio থেকে সরাসরি publish হয় — আলাদা করে API connect/update করতে হয় না। Publish-এর আগে automatic auditor check (security scan) ও admin approval লাগে। কোনো inbuilt game নাই — প্রতিটা game developer account থেকে publish হয়।</p>
 
-<h2 id="limits">13. Limits ও নিষিদ্ধ জিনিস</h2>
+<h2 id="limits">16. Limits ও নিষিদ্ধ জিনিস</h2>
 <table><tr><th>বিষয়</th><th>Limit / নিয়ম</th></tr>
 <tr><td>Admin upload size</td><td>সর্বোচ্চ 32 MB</td></tr>
 <tr><td>Package builder</td><td>সর্বোচ্চ 500 file, মোট 100 MiB, প্রতি file 25 MiB, container 128 MiB</td></tr>
@@ -208,17 +378,27 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <tr><td>Path নিয়ম</td><td>Relative path, forward slash, সর্বোচ্চ 256 character, <code>..</code> বা hidden segment নাই, case-colliding duplicate নাই</td></tr>
 <tr><td>Protected path (নিষিদ্ধ)</td><td><code>character/</code>, <code>characters/</code>, <code>engine/</code>, <code>protected/</code>, <code>boy.glb</code>, <code>girl.glb</code>, character-controller, animation-library — package কখনো character/movement/animation বা engine বদলাতে পারবে না</td></tr>
 <tr><td>Native code</td><td>Package-এর ভেতরে native binary ঢুকবে না; logic declared source-এ থাকে</td></tr>
-<tr><td>Default controls/character</td><td>Developer বদলাতে পারে না (extra button যোগ করা যায়)</td></tr></table>
+<tr><td>Default controls/character</td><td>Developer বদলাতে পারে না। Extra action button (সর্বোচ্চ 8টি), Boy/Girl-এর উপরে design overlay (সর্বোচ্চ 64 part) ও custom animation যোগ করা যায় — replace করা যায় না</td></tr></table>
 
-<h2 id="update">14. Update / নতুন version</h2>
+<h2 id="update">17. Update / নতুন version</h2>
 <ol>
-<li>Game folder-এ change করুন, manifest-এ version বাড়ান (যেমন 1.0.0 → 1.1.0)।</li>
+<li>Game folder-এ change করুন। Version নিজে বাড়াতে পারেন (যেমন 1.0.0 → 1.1.0), না বাড়ালেও চলবে — একই version upload হলে system auto পরেরটা বসাবে (1.0.0 → 1.0.1 → 1.0.2)।</li>
 <li>আবার compile + verify করুন।</li>
-<li>Admin upload-এ একই game ID দিয়ে upload করুন (বা manifest id একই রাখুন) — নতুন version live হয়ে যাবে, পুরনোটা supersede হবে।</li>
-<li>Player-দের app update লাগবে না — game package server থেকে update হয়। নতুন APK লাগে শুধু নতুন engine capability এলে।</li>
+<li><strong>Admin:</strong> upload form-এর list থেকে game-এর নাম+version দেখে select করুন, নতুন <code>.gv</code> file দিন, চাইলে নতুন banner-ও দিন — upload দিলেই নতুন version live, পুরনোটা replace হবে। Page, plays, banner (নতুন না দিলে) থেকে যাবে।</li>
+<li><strong>Developer:</strong> Studio থেকে নতুন version publish করুন (audit + approval-এর পর live)।</li>
+<li>Player-দের app update লাগবে না — game package server থেকে update হয়, পরের বার game খুললেই নতুন version download হবে। নতুন APK লাগে শুধু নতুন engine capability এলে।</li>
 </ol>
+<div class="card"><strong>Publish-এর আগে checklist:</strong>
+<ul>
+<li>manifest-এর <code>id</code> ঠিক আছে, update হলে আগের id-ই আছে</li>
+<li><code>gvpack.py verify</code> pass করেছে</li>
+<li>নতুন game হলে title + banner ready</li>
+<li>Map-এ spawn point ঠিক জায়গায়, player পড়ে যাবে না</li>
+<li>Action button-এর id protected নামের সাথে মেলে না, key W/A/S/D/E/Space/Shift না</li>
+<li>File 32 MB-এর নিচে (admin upload)</li>
+</ul></div>
 
-<h2 id="troubleshoot">15. সমস্যা হলে (troubleshooting)</h2>
+<h2 id="troubleshoot">18. সমস্যা হলে (troubleshooting)</h2>
 <table><tr><th>সমস্যা</th><th>কারণ / সমাধান</th></tr>
 <tr><td>Build fail: entry scene missing</td><td>manifest-এর <code>entryScene</code> file folder-এ নাই। নাম মিলিয়ে দেখুন।</td></tr>
 <tr><td>Build fail: version</td><td>Version <code>x.y.z</code> format-এ দিন (1.0.0)।</td></tr>
@@ -229,13 +409,15 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <tr><td>Admin upload option দেখা যাচ্ছে না</td><td>Admin account দিয়ে login আছেন কিনা দেখুন। Non-admin-এর কাছে option থাকে না।</td></tr>
 <tr><td>Game live হয়েছে কিন্তু পুরনোটা দেখাচ্ছে</td><td>Version auto-bump হয়েছে কিনা notice-এ দেখুন; app-এ game আবার খুললে নতুন package download হবে।</td></tr></table>
 
-<h2 id="faq">16. FAQ</h2>
+<h2 id="faq">19. FAQ</h2>
 <h3>.gv আর .gvpkg-এর পার্থক্য কী?</h3>
 <p>কোনো পার্থক্য নাই — একই container, শুধু extension বদলেছে। পুরনো <code>.gvpkg</code> এখনো চলবে, নতুন build <code>.gv</code> বানায়।</p>
 <h3>নতুন game-এর জন্য app update লাগবে?</h3>
 <p>না। Game package server থেকে আসে। App শুধু runtime — যেকোনো genre-র game app না ছুঁয়েই চলবে।</p>
 <h3>Character animation নিজে দিতে পারব?</h3>
-<p>Default Boy/Girl, তাদের movement ও animation platform-controlled। Character animation transfer-এর জন্য GLB/FBX লাগে — SVG/WebM/WebP দিয়ে হয় না।</p>
+<p>হ্যাঁ — <code>runtime.character.animations</code>-এ নিজের extra animation (wave, dance ইত্যাদি) যোগ করা যায়, action button দিয়ে trigger-ও করা যায়। তবে default Boy/Girl, তাদের movement ও default animation (idle/walk/run/jump/sit/lie) platform-controlled — সেগুলো replace করা যাবে না। Character animation transfer-এর জন্য GLB/GLTF লাগে — SVG/WebM/WebP দিয়ে হয় না। বিস্তারিত <a href="#character-animations" style="color:var(--blue)">Custom animations</a> section-এ।</p>
+<h3>নিজের character design / পোশাক দেওয়া যাবে?</h3>
+<p>পোশাক ও accessory হ্যাঁ — <code>runtime.character.design</code> দিয়ে protected Boy/Girl-এর উপরে overlay হিসেবে। কিন্তু পুরো character model বদলানো যাবে না, Boy/Girl-ই থাকবে। বিস্তারিত <a href="#character-design" style="color:var(--blue)">Custom character design</a> section-এ।</p>
 <h3>Icon / ছবি / animation কোন format?</h3>
 <p>Icon-এর জন্য SVG, ছবির জন্য WebP, video animation-এর জন্য WebM, 3D model-এর জন্য GLB।</p>
 <h3>Admin ছাড়া direct live করা যাবে?</h3>
