@@ -159,6 +159,11 @@ interface SceneRuntime {
     [extra: string]: unknown };
   quests?: Array<Record<string, unknown>>;
   dialogues?: Array<Record<string, unknown>>;
+  /** Generic owner plots (slot -> room member name on board label)
+   *  and training stations (stand in radius -> variable gain, run
+   *  pose, belt/wheel moving parts). Bounded; backend re-validates. */
+  ownerPlots?: Array<Record<string, unknown>>;
+  trainingStations?: Array<Record<string, unknown>>;
   economy?: { currencies?: unknown; items?: unknown; shops?: unknown;
     [extra: string]: unknown };
   events?: Record<string, RuntimeInstruction[]>
@@ -1089,7 +1094,7 @@ const RUNTIME_TOP_KEYS = new Set([
   "version", "enabled", "capabilities", "variables", "formulas",
   "player", "entities", "prefabs", "zones", "terrain", "inputActions",
   "hud", "quests", "dialogues", "economy", "events", "multiplayer",
-  "character", "actionButtons", "save",
+  "character", "actionButtons", "save", "ownerPlots", "trainingStations",
 ]);
 const PROTECTED_ACTION_BUTTON_IDS = new Set([
   "jump", "run", "sit", "lie", "context", "joystick", "camera",
@@ -1130,6 +1135,10 @@ function sanitizeRuntimeValue(v: unknown, path: string[], depth: number,
       : path.length === 2 && (path[1] === "inputActions"
           || path[1] === "zones" || path[1] === "quests"
           || path[1] === "dialogues") ? 256
+      : path.length === 2 && (path[1] === "ownerPlots"
+          || path[1] === "trainingStations") ? 64
+      : path.length === 4 && path[1] === "trainingStations"
+          && path[3] === "movingParts" ? 512
       : path.length === 3 && path[1] === "hud" && path[2] === "elements"
         ? 128
       : 4096;
@@ -1248,6 +1257,86 @@ function validateRuntime(rt: SceneRuntime | undefined): string[] {
   checkIds(rt.zones, "zones", 256);
   checkIds(rt.quests, "quests", 256);
   checkIds(rt.dialogues, "dialogues", 256);
+  checkIds(rt.ownerPlots, "ownerPlots", 64);
+  checkIds(rt.trainingStations, "trainingStations", 64);
+  // Owner plots / training stations mirror the backend bounds.
+  const numIn = (v: unknown, min: number, max: number) =>
+    typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const pointOk = (v: unknown) => {
+    const p = rec(v);
+    return !!p && ["x", "y", "z"].every((a) => numIn(p[a], -1e6, 1e6));
+  };
+  const slotOk = (v: unknown) => v === undefined
+    || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 49);
+  if (Array.isArray(rt.ownerPlots)) {
+    rt.ownerPlots.forEach((plot, i) => {
+      const o = rec(plot);
+      if (!o) return;
+      if (!slotOk(o.slot))
+        e.push(`Runtime: ownerPlots[${i}].slot must be an integer 0-49.`);
+      for (const f of ["board", "center", "spawn"]) {
+        if (o[f] !== undefined && !pointOk(o[f]))
+          e.push(`Runtime: ownerPlots[${i}].${f} must be an {x, y, z} point.`);
+      }
+      if (o.radius !== undefined && !numIn(o.radius, 0.0001, 10000))
+        e.push(`Runtime: ownerPlots[${i}].radius must be between 0 and 10000.`);
+      for (const f of ["label", "emptyLabel"]) {
+        if (o[f] !== undefined && (typeof o[f] !== "string"
+          || !(o[f] as string).length || (o[f] as string).length > 128
+          || /[<>]/.test(o[f] as string)))
+          e.push(`Runtime: ownerPlots[${i}].${f} must be a string of 1-128 characters, no HTML.`);
+      }
+    });
+  }
+  if (Array.isArray(rt.trainingStations)) {
+    let totalParts = 0;
+    rt.trainingStations.forEach((station, i) => {
+      const o = rec(station);
+      if (!o) return;
+      if (!slotOk(o.slot))
+        e.push(`Runtime: trainingStations[${i}].slot must be an integer 0-49.`);
+      if (o.point !== undefined && !pointOk(o.point))
+        e.push(`Runtime: trainingStations[${i}].point must be an {x, y, z} point.`);
+      if (o.radius !== undefined && !numIn(o.radius, 0.0001, 1000))
+        e.push(`Runtime: trainingStations[${i}].radius must be between 0 and 1000.`);
+      if (o.variable !== undefined && !idOk(o.variable))
+        e.push(`Runtime: trainingStations[${i}].variable must be a variable id.`);
+      for (const [f, max] of [["gainPerSec", 10000],
+        ["baseVisualSpeed", 1000], ["visualSpeedPerPoint", 100],
+        ["maxVisualSpeed", 1000]] as Array<[string, number]>) {
+        if (o[f] !== undefined && !numIn(o[f], 0, max))
+          e.push(`Runtime: trainingStations[${i}].${f} must be between 0 and ${max}.`);
+      }
+      if (o.facingYawDeg !== undefined && !numIn(o.facingYawDeg, -36000, 36000))
+        e.push(`Runtime: trainingStations[${i}].facingYawDeg must be within ±36000.`);
+      if (o.movingParts !== undefined) {
+        if (!Array.isArray(o.movingParts) || o.movingParts.length > 512) {
+          e.push(`Runtime: trainingStations[${i}].movingParts must be an array of at most 512.`);
+          return;
+        }
+        totalParts += o.movingParts.length;
+        o.movingParts.forEach((part: unknown, j: number) => {
+          const p = rec(part);
+          if (!p || !idOk(p.id)) {
+            e.push(`Runtime: trainingStations[${i}].movingParts[${j}] needs an id.`);
+            return;
+          }
+          if (p.kind !== "belt" && p.kind !== "wheel")
+            e.push(`Runtime: trainingStations[${i}].movingParts[${j}].kind must be "belt" or "wheel".`);
+          if (p.color !== undefined && (typeof p.color !== "string"
+            || !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(p.color)))
+            e.push(`Runtime: trainingStations[${i}].movingParts[${j}].color must be a #hex colour.`);
+          if (p.axis !== undefined && !["x", "y", "z"].includes(p.axis as string))
+            e.push(`Runtime: trainingStations[${i}].movingParts[${j}].axis must be "x", "y" or "z".`);
+          if (p.spokes !== undefined && !(typeof p.spokes === "number"
+            && Number.isInteger(p.spokes) && p.spokes >= 0 && p.spokes <= 64))
+            e.push(`Runtime: trainingStations[${i}].movingParts[${j}].spokes must be an integer 0-64.`);
+        });
+      }
+    });
+    if (totalParts > 512)
+      e.push("Runtime: trainingStations movingParts must total at most 512.");
+  }
   if (rt.inputActions !== undefined) {
     checkIds(rt.inputActions, "inputActions", 128);
     if (Array.isArray(rt.inputActions)) {
