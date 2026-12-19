@@ -136,14 +136,243 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
       }
     },
     "actionButtons": [
-      { "id": "context-btn", "label": "STEAL",
-        "action": "contextual", "key": "E" }
+      { "id": "wave-btn", "label": "Wave", "icon": "👋",
+        "action": "wave", "animation": "wave", "key": "F" }
     ],
-    "inputActions": [
-      { "id": "egg.steal", "control": "context", "trigger": "pressed", "label": "STEAL", "do": [] },
-      { "id": "egg.drop",  "control": "context", "trigger": "pressed", "label": "DROP",  "do": [] },
-      { "id": "egg.place", "control": "context", "trigger": "pressed", "label": "PLACE", "do": [] },
-      { "id": "train.treadmill", "control": "context", "trigger": "pressed", "label": "TRAIN", "do": [] }
+    "hud": { "elements": [
+      { "id": "points", "kind": "counter", "label": "Points",
+        "value": "variables.points", "anchor": "top-center" },
+      { "id": "health", "kind": "bar", "label": "Health",
+        "value": "player.health", "max": 100, "anchor": "top-left" }
+    ] },
+    "events": {
+      "onCollect": [
+        { "op": "add", "path": "variables.points", "amount": 1 }
+      ]
+    }
+  }
+}</code></pre>
+<p>তারপর compile + verify:</p>
+<pre><code>python3 tools/gvpack.py build ~/my-first-game
+python3 tools/gvpack.py verify my-first-game-1.0.0.gv</code></pre>
+<p>নিজের game বানাতে শুধু <code>id</code>, <code>title</code> বদলে object যোগ করতে থাকুন। প্রতিটা field-এর নিয়ম নিচের section গুলোতে আছে।</p>
+
+<h2 id="what">1. .gv file কী, ভেতরে কী থাকে</h2>
+<p><code>.gv</code> একটি binary, versioned, hash-verified container (formatVersion 2)। একই input দিলে byte-identical output হয় (deterministic)। ভেতরে থাকে:</p>
+<table><tr><th>Section</th><th>কী থাকে</th></tr>
+<tr><td>Manifest</td><td>Game-এর পরিচয়: id, title, version, category, entry scene, maxPlayers, permissions</td></tr>
+<tr><td>Declarations</td><td>Capabilities, runtime, systems, interactions, rules — host যাতে scene না পড়েই বুঝতে পারে game কী চায়</td></tr>
+<tr><td>Index + Assets</td><td>Scene JSON, texture, model, audio — raw bytes, প্রতিটার SHA-256 সহ</td></tr>
+<tr><td>Trailer</td><td>পুরো file-এর SHA-256 — এক byte বদলালেও verification fail</td></tr></table>
+<p class="small">পুরনো <code>.gvpkg</code> file একই container — এখনো verify, upload ও play হয়। নতুন build সবসময় <code>.gv</code> তৈরি করে।</p>
+
+<h2 id="folder">2. Game folder তৈরি</h2>
+<p>সর্বনিম্ন দরকার দুটি file:</p>
+<pre><code>my-game/
+  manifest.json   ← game-এর পরিচয় ও declaration
+  scene.json      ← world / map / design
+  thumbnail.webp  ← banner/cover ছবি (file-এর ভেতরে যাবে;
+                    upload-এর সময় এখান থেকেই banner বের হবে)
+  assets/         ← (ঐচ্ছিক) texture, model, sound</code></pre>
+<p>Template থেকে শুরু করতে চাইলে:</p>
+<pre><code>python3 tools/new_project.py ~/my-game --title "My Game" --max-players 20</code></pre>
+
+<h2 id="manifest">3. manifest.json — সব field</h2>
+<pre><code>{
+  "id": "my-game",
+  "title": "My Game",
+  "version": "1.0.0",
+  "category": "adventure",
+  "entryScene": "scene.json",
+  "maxPlayers": 20,
+  "sceneFormat": "3d",
+  "description": "Short description",
+  "runtime": { "version": 1, "capabilities": ["multiplayer", "save"] },
+  "rules": { "winCondition": "open-ended", "timerSec": 0 },
+  "logic": { "language": "cpp", "source": "main.cpp" }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>id</code></td><td>Unique game id (ছোট হাতের, hyphen চলবে)। একবার publish হলে বদলাবেন না — update একই id-তে হয়।</td></tr>
+<tr><td><code>title</code></td><td>Game-এর নাম, player যা দেখবে।</td></tr>
+<tr><td><code>version</code></td><td><code>x.y.z</code> format বাধ্যতামূলক (যেমন 1.0.0, 2.9.5)।</td></tr>
+<tr><td><code>category</code></td><td>Category slug, যেমন adventure, farming, obby, racing, simulator।</td></tr>
+<tr><td><code>entryScene</code></td><td>প্রথম scene file-এর নাম, সাধারণত <code>scene.json</code>। File-টি folder-এ থাকতেই হবে।</td></tr>
+<tr><td><code>maxPlayers</code></td><td>Lobby size <strong>developer নিজে ঠিক করে, 1–50</strong>। Platform কখনো hardcode করে না।</td></tr>
+<tr><td><code>capabilities</code></td><td>Game যেসব system ব্যবহার করে শুধু সেগুলো declare করুন (multiplayer, save, economy, inventory…)। Declare না করলে host দেবে না।</td></tr>
+<tr><td><code>logic</code></td><td>Logic source declare করা হয়, package-এর ভেতরে native code ঢোকে না (নিরাপত্তা)।</td></tr></table>
+
+<h2 id="scene">4. scene.json — world, objects, composites</h2>
+<p>Scene-এ পুরো design declare করা হয়। App কোনো game-এর design আগে থেকে জানে না — package যা declare করে, generic renderer শুধু primitive (box, sphere, cone, cylinder, segment) দিয়ে তাই আঁকে। তাই যেকোনো genre — open world, survival, fighting, shooting, farming, parkour/obby, racing, tycoon, simulator, horror, RPG — app না ছুঁয়েই চলবে। App-কে আগে থেকে শেখাতে হয় না game-টা কী ধরনের; package-ই সব বলে দেয়।</p>
+<pre><code>{
+  "format": "3d",
+  "version": 4,
+  "name": "My Game",
+  "spawn": { "x": 0, "y": 1, "z": 0 },
+  "sky": { "color": "#87ceeb", "fog": 120 },
+  "bounds": { "minX": -60, "maxX": 60, "minZ": -60, "maxZ": 60 },
+  "objects": [ ... ],
+  "composites": { ... },
+  "interactions": { ... },
+  "runtime": { ... }
+}</code></pre>
+<ul>
+<li><strong>spawn</strong> — player কোথায় নামবে।</li>
+<li><strong>objects</strong> — map-এর সব জিনিস: position, size, color/texture, solid কিনা। Solid object-এর ভেতর player ঢুকতে পারে না।</li>
+<li><strong>composites</strong> — নিজের design নিজে বানান: store, house, tree, plot — primitive parts জোড়া দিয়ে একবার define করে বারবার ব্যবহার। App-কে শেখাতে হয় না কোনটা দোকান, কোনটা গাছ।</li>
+<li><strong>interactions</strong> — কী focus/select করা যাবে, কখন buy/seed/collect option আসবে — এটা পুরোপুরি game-এর concept, app-এর না। Scene-এ declare করুন, app শুধু দেখাবে।</li>
+<li><strong>runtime</strong> — variables, formulas, entities, events, HUD declaration, save, multiplayer setting।</li>
+</ul>
+<div class="card"><strong>Map loading:</strong> Map একবার load হয়ে phone-এর RAM অনুযায়ী resident থাকে — খেলার মধ্যে বারবার load/delete হয় না। বড় map হলেও resident অংশ render হয়, camera-র বাইরের অংশ culling দিয়ে বাদ যায়। Quality কমানো হয় না।</div>
+
+<h2 id="logic">5. Game logic ও rules</h2>
+<ul>
+<li>সব game formula, rule, win/lose condition package-এর ভেতরে থাকে — app-এর ভেতরে কোনো game-এর সূত্র থাকে না।</li>
+<li>C/C++ logic Studio-তে লেখা হয়, platform-এর safe sandbox-এ compile হয়। Package-এ native code সরাসরি ঢোকে না।</li>
+<li>Filesystem, network, process access নাই। শুধু declared capability-র host API পাওয়া যায়।</li>
+<li>External texture/model/sound asset ব্যবহার করা যাবে; logic থাকবে declared source-এ।</li>
+</ul>
+
+<h2 id="controls">6. Controls, character ও HUD নিয়ম</h2>
+<table><tr><th>জিনিস</th><th>নিয়ম</th></tr>
+<tr><td>Character</td><td>ভিত্তি Boy ও Girl, কিন্তু game অনুযায়ী সব tune করা যায়: <code>runtime.character</code>-এ <code>walkSpeed</code>, <code>sprintSpeed</code>, <code>scale</code> (আকার), <code>jumpHeight</code>, <code>jumpPower</code>, <code>gravity</code>, <code>maxHealth</code>, <code>healthRegenPerSec</code>, <code>autoJump</code>/<code>canSit</code>/<code>canProne</code>, dynamic speed-এর <code>speedRule</code> (বা flat alias), নিজের <code>design</code> আর নিজের <code>animations</code>। কিছু না দিলে সুন্দর default-ই চলবে। বিস্তারিত <a href="#character-tuning" style="color:var(--blue)">Character tuning</a> section-এ।</td></tr>
+<tr><td>Default buttons</td><td>Joystick, Run, Jump, Sit, Lie/Prone, Action, chat, mic, speaker, settings — engine-controlled, developer বদলাতে পারে না। <strong>Action button সবসময় Jump-এর বামে আর Prone/Lie-এর উপরে</strong> থাকে; game context label দিলে সেই লেখা, না দিলে "Action" দেখায়। যেকোনো button চেপে finger না উঠিয়ে drag করলে button active থেকেই camera-ও ঘোরে — যেমন Jump করা অবস্থায় বা বসে থাকা অবস্থায় drag করে camera ঘোরানো যায়।</td></tr>
+<tr><td>Extra buttons</td><td>Developer package-এ extra action button declare করতে পারে (mobile-এ round glass touch button, desktop-এ declared key দিয়ে চলবে) — বিস্তারিত <a href="#action-buttons" style="color:var(--blue)">Action buttons</a> section-এ। Character-এর পোশাক/design ও custom animation-এর জন্য <a href="#character-design" style="color:var(--blue)">Custom character design</a> ও <a href="#character-animations" style="color:var(--blue)">Custom animations</a> দেখুন।</td></tr>
+<tr><td>Platform controls</td><td>Mobile-এ touch buttons, Windows/desktop-এ keyboard/mouse — একই package, platform নিজে বেছে নেয়।</td></tr>
+<tr><td>নিজের UI/HUD</td><td>Default chat (top-left) ও settings (top-right) থাকবেই, তার পাশাপাশি developer <code>runtime.hud</code> দিয়ে নিজের health bar, point/coin counter, chip, লেখা আর button যোগ করতে পারে। বিস্তারিত <a href="#hud" style="color:var(--blue)">নিজের UI/HUD</a> section-এ।</td></tr></table>
+
+<h2 id="character-tuning">7. Character tuning — speed, jump, gravity, health (<code>runtime.character</code>)</h2>
+<p>Roblox-এ যেমন Humanoid-এর WalkSpeed, JumpPower বদলানো যায়, GameVerse-এও তেমনি প্রতিটা game নিজের character-এর চলাফেরা নিজে ঠিক করতে পারে। সব setting থাকে <code>scene.json</code>-এর <code>runtime.character</code>-এর ভেতরে। কোনো field না দিলে default মান চলবে — তাই ছোট game-এ কিছু না লিখলেও চলবে, আর বড় game-এ সব নিজের মতো করা যাবে।</p>
+<pre><code>{
+  "runtime": {
+    "character": {
+      "walkSpeed": 4.2,
+      "sprintSpeed": 6,
+      "scale": 1,
+      "jumpHeight": 1.2,
+      "jumpPower": 7,
+      "useJumpPower": false,
+      "gravity": 9.8,
+      "maxHealth": 100,
+      "health": 100,
+      "healthRegenPerSec": 1,
+      "autoJump": false,
+      "canSit": true,
+      "canProne": true,
+      "speedRule": { "variable": "speedPoints", "perPoint": 0.05,
+        "maxSpeed": 18, "appliesTo": "both" },
+      "design": { "...": "পরের section" },
+      "animations": { "...": "তার পরের section" }
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>সহজ কথায় মানে</th></tr>
+<tr><td><code>walkSpeed</code></td><td>সাধারণ হাঁটার গতি (metre/second)। Racing/parkour game-এ বেশি, horror game-এ কম রাখতে পারেন। সীমা 0–50।</td></tr>
+<tr><td><code>sprintSpeed</code></td><td>Run button চাপলে বা joystick পুরো ঠেললে দৌড়ের গতি। সীমা 0–50।</td></tr>
+<tr><td><code>scale</code></td><td>Character-এর আকার: 1 মানে স্বাভাবিক, 0.5 মানে অর্ধেক ছোট, 2 মানে দ্বিগুণ বড়। সীমা 0.5–2.5।</td></tr>
+<tr><td><code>jumpHeight</code></td><td>লাফ দিয়ে কত metre উপরে উঠবে (সীমা 0–10)। Obby/parkour-এ বেশি দিলে বড় লাফ দেওয়া যাবে।</td></tr>
+<tr><td><code>jumpPower</code></td><td>লাফের ধাক্কা/শক্তি। <code>jumpHeight</code> আর <code>jumpPower</code> — যেটা দিয়ে ভাবতে সুবিধা, সেটাই ব্যবহার করুন; দুটোই একই লাফ নিয়ন্ত্রণ করে; সীমা 0–30। <code>useJumpPower: true</code> দিলে jumpPower-ই চলবে, না দিলে jumpHeight।</td></tr>
+<tr><td><code>gravity</code></td><td>মাটির টান। বেশি হলে লাফ দিয়ে তাড়াতাড়ি নিচে পড়বে, কম হলে চাঁদে হাঁটার মতো ভেসে ভেসে নামবে — moon/space game-এর জন্য দারুণ। পৃথিবীর মতো চাইলে 9.8, সীমা 0–100 (0 মানে weightless)।</td></tr>
+<tr><td><code>maxHealth</code></td><td>সর্বোচ্চ প্রাণ (health)। Fighting/survival game-এ বেশি, কঠিন game-এ কম। HUD-এর health bar এই মান অনুযায়ী দেখানো যায়। সীমা 1–1000000; শুরুর <code>health</code> না দিলে full থাকবে।</td></tr>
+<tr><td><code>healthRegenPerSec</code></td><td>প্রতি second-এ কত health নিজে নিজে বাড়বে (সীমা −1000–1000; negative দিলে কমবে)। Health 0 হয়ে গেলে regen দিয়ে revive হবে না।</td></tr>
+<tr><td><code>autoJump</code></td><td><code>true</code> দিলে সামনে লাফ দিয়ে ওঠা যায় এমন step/বাধা এলে character নিজেই লাফ দেবে (Roblox-এর মতো)। Default <code>false</code>।</td></tr>
+<tr><td><code>canSit</code> / <code>canProne</code></td><td><code>false</code> দিলে Sit / Lie (prone) pose এই game-এ কাজ করবে না — button থাকলেও বসা/শোয়া যাবে না। Default দুটোই <code>true</code>।</td></tr>
+<tr><td><code>speedRule</code></td><td>Dynamic speed-এর canonical নিয়ম — নিচের subsection দেখুন।</td></tr>
+<tr><td><code>design</code></td><td>নিজের পোশাক/look — <a href="#character-design" style="color:var(--blue)">পরের section</a>।</td></tr>
+<tr><td><code>animations</code></td><td>নিজের animation (wave, dance ইত্যাদি) — <a href="#character-animations" style="color:var(--blue)">তার পরের section</a>।</td></tr></table>
+<h3>খেলার মাঝখানে speed বদলানো — point collect করলেই speed বাড়বে (<code>speedRule</code>)</h3>
+<p>Speed খেলার মাঝখানে বদলাতে canonical নিয়ম হলো <code>runtime.character.speedRule</code>: একটা runtime variable (যেমন <code>speedPoints</code>) যত বাড়বে, speed তত বাড়বে — তবে <code>maxSpeed</code>-এর বেশি কখনোই নয়। Formula: <code>speed = clamp(base + perPoint × max(0, variable), base, maxSpeed)</code>, যেখানে base হলো <code>baseSpeed</code> দিলে সেটা, না দিলে <code>walkSpeed</code> (appliesTo <code>"sprint"</code> হলে <code>sprintSpeed</code>)।</p>
+<pre><code>{
+  "runtime": {
+    "variables": { "speedPoints": 0 },
+    "character": {
+      "walkSpeed": 4.2, "sprintSpeed": 6,
+      "speedRule": { "variable": "speedPoints", "perPoint": 0.1,
+        "maxSpeed": 12, "appliesTo": "walk" }
+    },
+    "hud": { "elements": [
+      { "id": "points", "kind": "counter", "label": "Points",
+        "value": "variables.speedPoints", "anchor": "top-center" }
+    ] },
+    "events": {
+      "onCollect": [
+        { "op": "add", "path": "variables.speedPoints", "amount": 1 }
+      ]
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>speedRule.variable</code></td><td><code>runtime.variables</code>-এর key-এর নাম শুধু (path নয়), যেমন <code>"speedPoints"</code>।</td></tr>
+<tr><td><code>speedRule.perPoint</code></td><td>প্রতি point-এ কত m/s speed বাড়বে; 0-এর বেশি, সর্বোচ্চ 5।</td></tr>
+<tr><td><code>speedRule.baseSpeed</code></td><td>ঐচ্ছিক শুরুর speed (0–50); না দিলে walkSpeed/sprintSpeed-ই base।</td></tr>
+<tr><td><code>speedRule.maxSpeed</code></td><td><strong>বাধ্যতামূলক</strong> সর্বোচ্চ speed (0–50, base-এর কম নয়) — যাতে speed অসীম হয়ে game নষ্ট না হয়।</td></tr>
+<tr><td><code>speedRule.appliesTo</code></td><td><code>"walk"</code> (default), <code>"sprint"</code> বা <code>"both"</code> — কোন speed-এ নিয়মটা চলবে। Sprint কখনো effective walk-এর চেয়ে ধীর হবে না।</td></tr></table>
+<ul>
+<li>Coin/point collect হলে শুধু variable বাড়ালেই হবে (<code>variables.speedPoints</code>-এ <code>add</code>); speed engine নিজে হিসাব করে নেবে।</li>
+<li><strong>Flat alias:</strong> একই কাজ <code>character</code>-এর ভিতরে সরাসরি <code>"speedVariable": "speedPoints", "speedPerPoint": 0.1, "maxWalkSpeed": 12</code> লিখেও করা যায় — এতে walk ও sprint দুটোই বাড়ে, <code>speedPerPoint</code> সীমা −10–10, <code>maxWalkSpeed</code> সীমা 0–50, আর <code>speedVariable</code>-এ dotted path-ও চলবে (যেমন <code>"vars.speedPoints"</code>, <code>"player.currencies.coins"</code>)। দুটো form-ই একসাথে দিলে <code>speedRule</code>-ই চলবে, flat field গুলো ignore হবে।</li>
+<li>বাকি tuning (jump, gravity, health ইত্যাদি) declaration-এর সময়ই ঠিক হয় — instruction দিয়ে <code>character.walkSpeed</code> জাতীয় path বদলানো যায় না, ওগুলো protected। খেলার মাঝখানে বদলানোর একমাত্র speed-পথ এই <code>speedRule</code>/flat alias।</li>
+<li>সব মান উপরের সীমার ভেতরে থাকতে হবে; সীমার বাইরের মান upload/deploy-এর সময় reject হবে।</li>
+</ul>
+
+<h2 id="character-design">8. Custom character design — পোশাক ও accessory (<code>runtime.character.design</code>)</h2>
+<p>Character-এর ভিত্তি <strong>Boy ও Girl</strong>, আর developer <code>runtime.character.design</code> দিয়ে তার উপরে নিজের পুরো look সাজাতে পারবে: টুপি, cape, armor, backpack, পোশাক ইত্যাদি — যাতে প্রতিটা game-এর character দেখতে আলাদা হয়। Part গুলো generic primitive (box/sphere/cone/cylinder/segment) দিয়ে declare করতে হয় — app শুধু primitive চেনে, design পুরোটাই package-এর। Player Boy/Girl যেটাই নিক, একই design দুজনের উপরেই বসে, অন্য player-দের গায়েও দেখা যায়।</p>
+<pre><code>{
+  "runtime": {
+    "character": {
+      "design": {
+        "tint": "#7657FF",
+        "parts": [
+          { "shape": "cone", "x": 0, "y": 0.62, "z": 0,
+            "sx": 0.9, "sy": 0.35, "sz": 0.9, "color": "#35C8FF" },
+          { "shape": "box", "x": 0, "y": 0.1, "z": -0.85,
+            "sx": 0.8, "sy": 0.7, "sz": 0.35, "color": "#151821" }
+        ]
+      }
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>design.tint</code></td><td>Part-এর default রঙ (<code>#RRGGBB</code>), যেখানে part-এর <code>color</code> হলো <code>$color</code>। Boy/Girl-এর body রঙ বদলায় না।</td></tr>
+<tr><td><code>design.parts</code></td><td>সর্বোচ্চ <strong>64টি</strong> part।</td></tr>
+<tr><td><code>part.shape</code></td><td><code>box</code> / <code>sphere</code> / <code>cone</code> / <code>cylinder</code> / <code>segment</code>।</td></tr>
+<tr><td><code>part.x/y/z</code>, <code>sx/sy/sz</code></td><td>Character box-এর fraction: box আকার (0.6, 1.7, 0.4) metre × character scale, centre পায়ের 0.85×scale উপরে। যেমন <code>y: 0.62</code> মানে মাথার কাছে। মান clamp হয়।</td></tr>
+<tr><td><code>part.color</code></td><td><code>#RRGGBB</code> অথবা <code>$color</code> (tint)। <code>pitch</code>, <code>seg</code>, <code>shade</code> ঐচ্ছিক।</td></tr></table>
+<div class="card"><strong>কেন ভিত্তি Boy/Girl থাকে?</strong> যাতে প্রতিটা game-এ character ঠিকমতো হাঁটে, দৌড়ায়, লাফায়, বসে — developer-কে rig/animation-এর ঝামেলা নিতে হয় না। Look পুরোটাই নিজের মতো করা যায় design দিয়ে, আর চলাফেরা বদলানো যায় <a href="#character-tuning" style="color:var(--blue)">character tuning</a> দিয়ে (speed, jump, gravity, health)। Part গুলো character-এর সাথে একসাথে নড়ে।</div>
+
+<h2 id="character-animations">9. Custom animations (<code>runtime.character.animations</code>)</h2>
+<p>Developer animation-এর ধরন declare করতে পারবে। প্রতিটা animation হলো protected pose-এর উপর generic modifier: গতি, লাফানো ভাব (bob), ঝোঁক (lean), ঘূর্ণন (spin)। নাম হতে পারে default pose (<code>idle/walk/run/jump/sit/prone/crawl</code> — ওই pose-এর style বদলাবে) অথবা নিজের নাম (যেমন <code>wave</code>, <code>dance</code>) — সেটা action button দিয়ে trigger হয়।</p>
+<pre><code>{
+  "runtime": {
+    "character": {
+      "animations": {
+        "run":   { "speed": 1.2, "lean": 10 },
+        "wave":  { "speed": 1.5, "bob": 0.08, "spin": 180, "duration": 1.2 },
+        "dance": { "bob": 0.15, "spin": 360, "duration": 2.0 }
+      }
+    }
+  }
+}</code></pre>
+<table><tr><th>Field</th><th>নিয়ম</th></tr>
+<tr><td><code>speed</code></td><td>Pose চলার গতি, 0.25–3.0 clamp। Default 1.0।</td></tr>
+<tr><td><code>bob</code></td><td>উপরে-নিচে দোলা, metre-এ 0–0.3।</td></tr>
+<tr><td><code>lean</code></td><td>সামনে/পিছনে ঝোঁক, degree-তে −45 থেকে 45।</td></tr>
+<tr><td><code>spin</code></td><td>ঘূর্ণন, degree/second।</td></tr>
+<tr><td><code>duration</code></td><td>Trigger করা animation কত second চলবে, 0.1–5। শেষ হলে engine pose-এ ফিরে যায়।</td></tr></table>
+<ul>
+<li>Animation হলো দেখতে কেমন লাগবে সেটা; কত জোরে চলবে সেটা <code>walkSpeed</code>/<code>sprintSpeed</code>/<code>jumpHeight</code> দিয়ে ঠিক হয় — দুটো মিলিয়ে নিজের style বানানো যায় (যেমন ধীরে হাঁটা + ঝুঁকে থাকা horror style, বা দ্রুত দৌড় + লাফানো ভাবের parkour style)।</li>
+<li>Trigger করার পথ: action button-এর <code>animation</code> field (পরের section)।</li>
+</ul>
+
+<h2 id="action-buttons">10. Action buttons — নিজের button (<code>runtime.actionButtons</code>)</h2>
+<p>Default buttons (joystick, Run, Jump, Sit, Lie, chat, mic, speaker, settings) engine-controlled — developer সেগুলো বদলাতে, সরাতে বা restyle করতে পারবে না। তার <strong>পাশাপাশি</strong> developer নিজের extra action button যোগ করতে পারবে, Roblox-এর মতো: mobile-এ round glass touch button, desktop-এ keyboard key। একই package, platform নিজে বেছে নেয় কোনটা দেখাবে।</p>
+<pre><code>{
+  "runtime": {
+    "actionButtons": [
+      { "id": "wave-btn",  "label": "Wave",  "icon": "👋",
+        "action": "wave",  "animation": "wave",  "key": "F" },
+      { "id": "dance-btn", "label": "Dance", "icon": "♪",
+        "action": "dance", "animation": "dance", "key": "G" },
+      { "id": "open-shop", "label": "Shop",
+        "action": "open-shop", "key": "B" }
     ]
   }
 }</code></pre>
@@ -160,7 +389,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <tr><td><code>animation</code></td><td>ঐচ্ছিক: <code>runtime.character.animations</code>-এ declare করা animation-এর id। Button চাপলেই action-এর সাথে সাথে সেই animation-ও চলবে।</td></tr>
 <tr><td><code>key</code></td><td>Desktop keyboard-এর key: বড় হাতের একটা letter, digit বা <code>F1</code>–<code>F12</code> (যেমন <code>"F"</code>, <code>"1"</code>, <code>"F5"</code>)। Reserved engine key — <code>W</code>, <code>A</code>, <code>S</code>, <code>D</code>, <code>E</code>, Space, Shift — দেওয়া যাবে না, ওগুলো movement/jump/context-এর। একই key দুটো button-এ দেওয়া যাবে না।</td></tr></table>
 <ul>
-<li><strong>Mobile:</strong> প্রতিটা action button 64dp round glass button হিসেবে Jump-এর বামে / Lie-এর উপরে বসে — default button কখনো ঢাকা পড়ে না। সর্বোচ্চ <strong>1টি</strong> button দেখানো হয় — Jump-এর বামে, Lie/Prone-এর উপরে।</li>
+<li><strong>Mobile:</strong> প্রতিটা action button 64dp round glass button হিসেবে bottom-right default cluster (Sit/Jump/Lie)-এর <strong>উপরে stack</strong> হয়ে বসে — default button কখনো ঢাকা পড়ে না। সর্বোচ্চ <strong>8টি</strong> action button দেখানো হয়, declaration-এর order-এ।</li>
 <li><strong>Press আচরণ:</strong> touch-down-এর সাথে সাথেই action fire হয় (instant), button শুধু glow করে — scale বড়/ছোট হয় না। Finger না উঠিয়ে drag করলে button pressed থেকেই camera ঘোরে, default button-এর মতোই।</li>
 <li><strong>Desktop:</strong> declared <code>key</code> চাপলেই একই action + animation fire হয়। Keyboard ব্যবহার শুরু হলে touch default button লুকিয়ে যায় এবং action button-এর ভেতরে তার key-টা hint হিসেবে দেখায়।</li>
 <li>Button কোথায় বসবে সেটা engine ঠিক করে — package button-এর position, আকার বা style বদলাতে পারবে না, যাতে সব game-এ control একই রকম থাকে।</li>
