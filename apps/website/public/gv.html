@@ -62,6 +62,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li><a href="#multiplayer">Multiplayer, lobby, voice, chat</a></li>
 <li><a href="#economy">Economy (GV Coin / G Coin)</a></li>
 <li><a href="#collection">Collection catalog (pet/collection game — bag, shop, tier)</a></li>
+<li><a href="#board-guardian">Base board-এ নাম খোদাই (ownerPlots) + guardian শত্রু (guardian/design/chaseBoost)</a></li>
 <li><a href="#compile">Compile: .gv তৈরি করা</a></li>
 <li><a href="#verify">Verify ও inspect</a></li>
 <li><a href="#admin-upload">Admin direct upload — সরাসরি live</a></li>
@@ -473,6 +474,59 @@ python3 tools/gvpack.py verify my-first-game-1.0.0.gv</code></pre>
 <li><strong>Tier roll:</strong> egg-এর variant থেকে base tier = <code>variant // 2</code> (variant 0-1 → tier 0, 2-3 → tier 1, এভাবে)। এরপর <code>upgradeChance</code> (0-1, যেমন 0.25 = 25%) সম্ভাবনায় pet এক tier উপরে উঠবে (সর্বোচ্চ tier 3)।</li>
 <li>প্রতি entry-তে <code>id</code> (unique), <code>name</code>, <code>group</code> (species), <code>tier</code>, <code>income</code>, <code>sell</code>, <code>color</code>/<code>accent</code> (hex), <code>glow</code>, <code>scale</code> আর <code>shape</code> (<code>ears/tail/wings/horns/snout/crest</code>, প্রতিটা 0-3) লাগবে। 100+ anime-style pet-এর catalog এভাবেই বানানো যায় — species অনুযায়ী variant, level অনুযায়ী tier/glow/scale বাড়িয়ে দিন।</li>
 <li>Collection <strong>strict</strong>: অজানা field দিলে upload reject হবে (typo ধরা পড়বে)। <code>displaySlots</code> সর্বোচ্চ 64, প্রতি slot-এ <code>points</code> সর্বোচ্চ 32, <code>entries</code> 1-256। Collection না দিলে পুরনো game আগের মতোই চলবে।</li>
+</ul>
+
+<h2 id="board-guardian">Base board-এ নাম খোদাই + guardian শত্রু (<code>ownerPlots</code>, <code>guardian</code>, <code>design</code>)</h2>
+<p>প্রতি player-এর base/land-এর সামনে একটা board থাকলে, player-এর নাম screen-এ ভাসবে না — নামটা board-এর গায়েই <strong>3D অক্ষরে খোদাই</strong> হয়ে বসবে, ঠিক যেন board-এ ছাপানো। এটা <code>scene.runtime.ownerPlots</code>-এ declare করতে হয়। আর carryQuest game-এ (যেমন egg চুরি) প্রতি nest/source-এর নিজের <strong>guardian</strong> শত্রু বেঁধে দেওয়া যায়: guardian শুধু তার নিজের nest থেকে জিনিস চুরি করা player-কেই তাড়া করবে, অন্য কাউকে না। শত্রুর চেহারাও <code>design</code> দিয়ে সাজানো যায় — কান, লেজ, ডানা, শিং, রঙ, আকার সব package-ই ঠিক করে, app কিছু বানায় না।</p>
+<pre><code>"runtime": {
+  "ownerPlots": [
+    { "id": "base-0", "slot": 0,
+      "board": { "x": -5.7, "y": 2.6, "z": -19.6 },
+      "boardYawDeg": 180, "boardWidth": 6, "boardHeight": 1.2,
+      "center": { "x": -19.5, "y": 0, "z": -24 }, "radius": 15.5,
+      "spawn": { "x": -19.5, "y": 1, "z": -24 },
+      "label": "{owner}'s Base", "emptyLabel": "Empty Base" }
+    /* প্রতি base-এর জন্য একটা করে ownerPlot, slot = player নম্বর */
+  ]
+},
+"systems": { "carryQuest": {
+  "enabled": true, "currencyName": "Egg Coin", "startingCoins": 100,
+  "safeZone": { "x": 0, "y": 1, "z": 0, "r": 20 },
+  "zones": [ /* ... */ ],
+  "sources": [
+    { "id": "nest-0", "zone": "z0", "x": 0, "y": 1, "z": 10,
+      "guardian": "guard-0" }
+    /* guardian = নিচের agents-এর একটার id */
+  ],
+  "agents": [
+    { "id": "guard-0", "zone": "z0", "archetype": "wolf",
+      "x": 0, "y": 1, "z": 10, "patrol": [[0, 10], [5, 15]],
+      "pace": 3.4, "vision": 18, "catchR": 1.3,
+      "chaseBoost": 1.6,
+      "design": { "color": "#334155", "accent": "#f97316",
+        "scale": 1.8, "ears": 2, "tail": 3, "wings": 0,
+        "horns": 1, "snout": 2, "crest": 0, "glow": 1 } }
+  ],
+  "variants": [ /* ... */ ], "upgrades": []
+} }</code></pre>
+<h3>Board-এ নাম খোদাই — নিয়ম</h3>
+<ul>
+<li><code>board</code> = board-এর <strong>সামনের মুখের ঠিক মাঝখানের</strong> point (<code>{x, y, z}</code>)। নামের 3D অক্ষর এই point-কে কেন্দ্র করে board-এর গায়ে বসবে — board-এর উপরে বা পাশে না। তাই <code>y</code> হবে board-এর মুখের মাঝের উচ্চতা।</li>
+<li><code>boardYawDeg</code> = board কোন দিকে মুখ করে আছে (degree, −36000 থেকে 36000)। অক্ষর board-এর মুখের দিকেই ঘুরে বসবে, যাতে সামনে থেকে পড়া যায়।</li>
+<li><code>boardWidth</code> / <code>boardHeight</code> = board-এর মুখের প্রস্থ ও উচ্চতা (0–100)। নাম এই মাপের ভেতরে fit করে বসবে — বড় board-এ বড় অক্ষর, ছোট board-এ ছোট অক্ষর।</li>
+<li><code>label</code>-এ <code>{owner}</code> লিখলে সেখানে ওই slot-এর player-এর আসল নাম বসবে; base খালি থাকলে <code>emptyLabel</code> দেখাবে। সর্বোচ্চ 64টি ownerPlot, অজানা field দিলে upload reject হবে। এই তিনটা নতুন field (<code>boardYawDeg</code>/<code>boardWidth</code>/<code>boardHeight</code>) না দিলেও পুরনো game চলবে।</li>
+</ul>
+<h3>Guardian শত্রু — নিয়ম</h3>
+<ul>
+<li><code>sources[].guardian</code> = <code>agents[]</code>-এর একটা <code>id</code> (1–64 character)। এই guardian শুধু <strong>তার নিজের source/nest থেকে জিনিস তুলে নেওয়া player-কেই</strong> আক্রমণ/তাড়া করবে — পাশ দিয়ে হেঁটে যাওয়া বা অন্য nest থেকে চুরি করা player-কে না। জিনিস ফেলে দিলে বা base-এ পৌঁছে গেলে তাড়া থামবে।</li>
+<li><code>guardian</code>-এ এমন id দিলে যেটা <code>agents</code>-এ নাই, upload <strong>reject</strong> হবে — ভুল id চুপচাপ চলবে না। <code>guardian</code> না দিলে আগের মতোই agent সাধারণ নিয়মে চলবে।</li>
+<li><code>agents[].chaseBoost</code> (1–3) = তাড়া করার সময় গতির গুণক। যেমন <code>pace</code> 3.4 আর <code>chaseBoost</code> 1.6 হলে তাড়ার সময় গতি হবে প্রায় 5.4। না দিলে boost নাই (1)।</li>
+</ul>
+<h3>শত্রুর design — নিয়ম</h3>
+<ul>
+<li><code>agents[].design</code> দিয়ে শত্রুর চেহারা সাজান: <code>color</code> / <code>accent</code> (hex রঙ, যেমন <code>"#334155"</code>), <code>scale</code> (আকার, 0.1–10), আর <code>ears</code> (কান), <code>tail</code> (লেজ), <code>wings</code> (ডানা), <code>horns</code> (শিং), <code>snout</code> (মুখ/নাক), <code>crest</code> (মাথার ঝুঁটি), <code>glow</code> (জ্বলজ্বলে ভাব) — প্রতিটা integer 0–3 (0 = নাই, 3 = সবচেয়ে বড়/বেশি)।</li>
+<li>Zone যত কঠিন, শত্রু তত বড় আর ভয়ংকর করুন: <code>scale</code> বাড়ান, <code>horns</code>/<code>wings</code>/<code>glow</code> বাড়ান, রঙ গাঢ় করুন — player দেখেই বুঝবে কোন zone কত বিপজ্জনক।</li>
+<li><code>design</code> <strong>strict</strong>: এর ভেতরে অজানা field বা সীমার বাইরের মান দিলে upload reject হবে। <code>design</code>-এর যেকোনো field বাদ দেওয়া যায় — বাদ দিলে default চেহারা আসবে।</li>
 </ul>
 
 <h2 id="compile">14. Compile: .gv তৈরি করা</h2>

@@ -1014,15 +1014,27 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
           .map((w) => Math.max(0, num(w))) }; }),
     sources: arr(o.sources ?? o.nests, 96).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
-      return { ...declExtras(q, ["id", "zone", "zoneId", "x", "y", "z"]),
+      return { ...declExtras(q, ["id", "zone", "zoneId", "x", "y", "z",
+          "guardian"]),
         id: str(q.id, `source${i}`), zone: str(q.zone ?? q.zoneId, ""),
-        ...pt(q) }; }),
+        ...pt(q),
+        // guardian = agents[] id guarding this source (only chases
+        // whoever carries from here). Preserved verbatim, never
+        // clamped/stripped, so validate() rejects a dangling or
+        // malformed reference exactly like the backend.
+        ...(q.guardian !== undefined ? { guardian: q.guardian } : {}) }; }),
     agents: arr(o.agents ?? o.guards, 48).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "zone", "zoneId", "archetype", "x",
-          "y", "z", "patrol", "pace", "vision", "catchR", "catchRadius"]),
+          "y", "z", "patrol", "pace", "vision", "catchR", "catchRadius",
+          "design", "chaseBoost"]),
         id: str(q.id, `a${i}`), zone: str(q.zone ?? q.zoneId, ""),
         archetype: str(q.archetype, "chaser"), ...pt(q),
+        // design (realistic-enemy look) + chaseBoost preserved
+        // verbatim so validate() bounds match the backend exactly.
+        ...(q.design !== undefined ? { design: q.design } : {}),
+        ...(q.chaseBoost !== undefined
+          ? { chaseBoost: q.chaseBoost } : {}),
         patrol: arr(q.patrol, 8).map((w) => Array.isArray(w)
           ? [num(w[0]), num(w[1])] : [num(q.x), num(q.z)]),
         pace: Math.min(9, Math.max(0.5, num(q.pace, 3.4))),
@@ -1329,6 +1341,13 @@ function validateRuntime(rt: SceneRuntime | undefined): string[] {
     rt.ownerPlots.forEach((plot, i) => {
       const o = rec(plot);
       if (!o) return;
+      for (const key of Object.keys(o)) {
+        if (!["id", "slot", "board", "center", "radius", "spawn",
+          "label", "emptyLabel", "boardYawDeg", "boardWidth",
+          "boardHeight"].includes(key))
+          e.push(`Runtime: ownerPlots[${i}].${key} is not part of the `
+            + "owner plot schema.");
+      }
       if (!slotOk(o.slot))
         e.push(`Runtime: ownerPlots[${i}].slot must be an integer 0-49.`);
       for (const f of ["board", "center", "spawn"]) {
@@ -1337,6 +1356,14 @@ function validateRuntime(rt: SceneRuntime | undefined): string[] {
       }
       if (o.radius !== undefined && !numIn(o.radius, 0.0001, 10000))
         e.push(`Runtime: ownerPlots[${i}].radius must be between 0 and 10000.`);
+      // Board engraving: board = centre of the board front face;
+      // owner name renders as 3D letters on that face.
+      if (o.boardYawDeg !== undefined && !numIn(o.boardYawDeg, -36000, 36000))
+        e.push(`Runtime: ownerPlots[${i}].boardYawDeg must be within ±36000.`);
+      for (const f of ["boardWidth", "boardHeight"]) {
+        if (o[f] !== undefined && !numIn(o[f], 0, 100))
+          e.push(`Runtime: ownerPlots[${i}].${f} must be between 0 and 100.`);
+      }
       for (const f of ["label", "emptyLabel"]) {
         if (o[f] !== undefined && (typeof o[f] !== "string"
           || !(o[f] as string).length || (o[f] as string).length > 128
@@ -1911,6 +1938,65 @@ function validate(s: Scene): string[] {
     });
   }
   if (carryQuest) {
+    // sources[].guardian + agents[].design/chaseBoost: same bounds
+    // as the backend validator (fail-closed, unknown design keys
+    // rejected, dangling guardian rejected).
+    const cqRec = carryQuest as Record<string, unknown>;
+    const cqAgents = Array.isArray(cqRec.agents) ? cqRec.agents : [];
+    const cqSources = Array.isArray(cqRec.sources) ? cqRec.sources : [];
+    const agentIds = new Set<string>();
+    cqAgents.forEach((raw) => {
+      const a = (raw ?? {}) as Record<string, unknown>;
+      if (typeof a.id === "string") agentIds.add(a.id);
+    });
+    cqSources.forEach((raw, i) => {
+      const src = (raw ?? {}) as Record<string, unknown>;
+      if (src.guardian === undefined) return;
+      if (typeof src.guardian !== "string" || !src.guardian
+        || src.guardian.length > 64 || /[<>\u0000-\u001f\u007f]/.test(src.guardian)) {
+        e.push(`CarryQuest source ${i + 1}: guardian must be an agent `
+          + "id string of 1-64 characters, no HTML.");
+      } else if (!agentIds.has(src.guardian)) {
+        e.push(`CarryQuest source ${i + 1}: guardian "${src.guardian}" `
+          + "does not reference an existing agents id.");
+      }
+    });
+    cqAgents.forEach((raw, i) => {
+      const a = (raw ?? {}) as Record<string, unknown>;
+      if (a.chaseBoost !== undefined
+        && (typeof a.chaseBoost !== "number"
+          || !Number.isFinite(a.chaseBoost)
+          || a.chaseBoost < 1 || a.chaseBoost > 3))
+        e.push(`CarryQuest agent ${i + 1}: chaseBoost must be between 1 and 3.`);
+      if (a.design === undefined) return;
+      const d = a.design as Record<string, unknown> | null;
+      if (!d || typeof d !== "object" || Array.isArray(d)) {
+        e.push(`CarryQuest agent ${i + 1}: design must be an object.`);
+        return;
+      }
+      const designKeys = ["color", "accent", "scale", "ears", "tail",
+        "wings", "horns", "snout", "crest", "glow"];
+      for (const key of Object.keys(d)) {
+        if (!designKeys.includes(key))
+          e.push(`CarryQuest agent ${i + 1}: design.${key} is not part `
+            + "of the agent design schema.");
+      }
+      for (const f of ["color", "accent"]) {
+        if (d[f] !== undefined && (typeof d[f] !== "string"
+          || !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(d[f] as string)))
+          e.push(`CarryQuest agent ${i + 1}: design.${f} must be a #hex colour.`);
+      }
+      if (d.scale !== undefined && (typeof d.scale !== "number"
+        || !Number.isFinite(d.scale) || d.scale < 0.1 || d.scale > 10))
+        e.push(`CarryQuest agent ${i + 1}: design.scale must be between 0.1 and 10.`);
+      for (const part of ["ears", "tail", "wings", "horns", "snout",
+          "crest", "glow"]) {
+        if (d[part] !== undefined && !(typeof d[part] === "number"
+          && Number.isInteger(d[part]) && (d[part] as number) >= 0
+          && (d[part] as number) <= 3))
+          e.push(`CarryQuest agent ${i + 1}: design.${part} must be an integer 0-3.`);
+      }
+    });
     // carryQuest.collection catalog (optional): same bounds as the
     // backend validator; normalizeCarryQuest clamps on load, so a
     // declared catalog is accepted here, never stripped or blocked.

@@ -45,3 +45,40 @@ test(".gv docs describe the collection catalog rules", () => {
   assert.match(gvDocs, /activeLimit/);
   assert.match(gvDocs, /pendingLimit/);
 });
+
+// Board engraving + guardian/design/chaseBoost (owner 2026-12-19):
+// Studio must preserve and bound these exactly like the backend.
+test("normalizeCarryQuest preserves guardian/design/chaseBoost", () => {
+  assert.match(studio, /q\.guardian !== undefined \? \{ guardian: q\.guardian \}/);
+  assert.match(studio, /q\.design !== undefined \? \{ design: q\.design \}/);
+  assert.match(studio, /chaseBoost: q\.chaseBoost/);
+});
+
+test("Studio validator bounds guardian/design/chaseBoost like backend", () => {
+  assert.match(studio, /does not reference an existing agents id/);
+  assert.match(studio, /guardian must be an agent/);
+  assert.match(studio, /chaseBoost must be between 1 and 3/);
+  assert.match(studio, /design\.scale must be between 0\.1 and 10/);
+  assert.match(studio, /of the agent design schema\./);
+  for (const part of ["ears", "tail", "wings", "horns", "snout",
+      "crest", "glow"]) {
+    assert.ok(studio.includes(`"${part}"`), `design.${part}`);
+  }
+});
+
+test("Studio validator bounds ownerPlots board engraving fields", () => {
+  assert.match(studio, /"boardYawDeg", "boardWidth",/);
+  assert.match(studio, /boardYawDeg must be within ±36000/);
+  assert.match(studio, /must be between 0 and 100/);
+  assert.match(studio, /owner plot schema\./);
+});
+
+test(".gv docs describe board engraving + guardian + agent design", () => {
+  assert.match(gvDocs, /id="board-guardian"/);
+  assert.match(gvDocs, /boardYawDeg/);
+  assert.match(gvDocs, /boardWidth/);
+  assert.match(gvDocs, /boardHeight/);
+  assert.match(gvDocs, /"guardian": "guard-0"/);
+  assert.match(gvDocs, /chaseBoost/);
+  assert.match(gvDocs, /"design": \{ "color": "#334155"/);
+});
