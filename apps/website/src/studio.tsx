@@ -33,6 +33,7 @@ import { api, getToken, ApiError, type ApiAsset, type ApiAuditFinding,
   type ApiDeveloperGvUpload } from "./api";
 import VisualCanvas, { VISUAL_NODE_TYPES, VISUAL_EVENTS, makeVisualNode,
   parseVisualGraph } from "./visual-canvas";
+import StudioWorkspace from "./studio-workspace";
 import "./studio.css";
 
 /* ---------------------------------------------------------------- types */
@@ -3794,6 +3795,19 @@ function Studio() {
           </div>
         </aside>
       </main>
+      <StudioWorkspace gameId={gameId} gameTitle={game?.title ?? ""}
+        developerId={user.id} version={version} maxPlayers={lobbySize}
+        getBaseScene={() => serialize(scene)}
+        onDeployed={() => loadGames().catch(() => {})}
+        preview={preview}
+        onTogglePreview={() => {
+          playerRef.current = { x: scene.spawn.x, y: scene.spawn.y + 1,
+            z: scene.spawn.z, vy: 0, keys: {} };
+          setPreview(!preview); }}
+        sceneCounts={{ platforms: scene.platforms.length,
+          objects: scene.objects.length,
+          checkpoints: scene.checkpoints.length,
+          triggers: scene.triggers.length }} />
       <section className="codepanel">
         <h3>💻 Game logic — C++20 / C / Visual (written in Studio only)</h3>
         <p className="muted">All game logic must be C code written here. External 3D models,

@@ -123,3 +123,39 @@ aside h5{margin:6px 0 0;font-size:12px;color:#A78BFA;font-weight:600}
 .gvupload-progress{height:8px;border-radius:999px;background:#20263A;overflow:hidden;margin:10px 0;max-width:420px}
 .gvupload-progress span{display:block;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,#7657FF,#35C8FF);animation:gvupload-slide 1.1s ease-in-out infinite alternate}
 @keyframes gvupload-slide{from{transform:translateX(0)}to{transform:translateX(150%)}}
+
+/* Studio workspace: DataModel tree / scripts / assets / UI / play test */
+.gvws-tabs{align-items:center}
+.gvws-cols{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:18px;align-items:start}
+@media(max-width:900px){.gvws-cols{grid-template-columns:1fr}}
+.gvws-tree{border:1px solid #232a45;border-radius:10px;background:#101426;padding:8px;max-height:560px;overflow:auto}
+.gvws-treerow{display:flex;align-items:center;gap:2px}
+.gvws-toggle{width:22px;flex:0 0 22px;padding:2px 0;background:none;border:0;color:#A1A8BA;text-align:center}
+.gvws-node{display:flex;gap:8px;align-items:baseline;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:5px 8px;width:100%}
+.gvws-node small{color:#A1A8BA}
+.gvws-node.on{border-color:#35C8FF;background:#1b2440}
+.gvws-inspector{display:grid;gap:8px}
+.gvws-inspector h4{margin:6px 0 0}
+.gvws-inspector label{display:grid;gap:4px;font-size:13px;color:#A1A8BA}
+.gvws-inspector label.check{display:flex}
+.gvws-inspector input[type=color]{width:100%;height:36px;padding:3px}
+.gvws-vec{display:grid;grid-template-columns:110px 1fr 1fr 1fr;gap:8px;align-items:end;font-size:13px;color:#A1A8BA}
+.gvws-custom{align-items:center}
+.gvws-code{display:grid;grid-template-columns:44px 1fr;border:1px solid #2b3357;border-radius:10px;overflow:hidden;background:#0a0d18}
+.gvws-code pre{margin:0;padding:14px 8px;text-align:right;color:#5b6480;background:#0d1120;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+.gvws-code textarea{min-height:300px;padding:14px;background:transparent;color:#e5e7eb;border:0;resize:vertical;outline:none;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.gvws-assets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.gvws-asset{display:grid;gap:4px;align-content:start;border:1px solid #232a45;border-radius:12px;background:#101426;padding:12px}
+.gvws-asset span{font-size:13px;color:#cbd5e1}
+.gvws-uilist{margin-bottom:4px}
+.gvws-uipreview{position:relative;aspect-ratio:16/9;border:1px solid #2b3357;border-radius:14px;background:linear-gradient(180deg,#1b2440,#0d1120 70%);overflow:hidden}
+.gvws-uiel{font-size:13px;font-weight:600;color:#fff}
+.gvws-uiel-chip{background:rgba(11,13,18,.72);border:1px solid #343c5c;border-radius:999px;padding:5px 12px}
+.gvws-uiel-button{background:linear-gradient(135deg,#7657FF,#5F42E6);border-radius:12px;padding:10px 18px}
+.gvws-uiel-label{text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.gvws-uiel-bar{display:grid;gap:3px;min-width:150px}
+.gvws-bar{display:block;height:12px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
+.gvws-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#35C8FF,#7657FF)}
+.gvws-uiempty{position:absolute;inset:0;display:grid;place-items:center}
+.gvws-stats{display:grid;gap:4px;font-size:13px;color:#A1A8BA;margin:8px 0}
+.gvws-issues{margin:8px 0;padding-left:20px;display:grid;gap:4px}

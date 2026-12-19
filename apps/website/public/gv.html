@@ -67,6 +67,7 @@ footer{border-top:1px solid var(--border);padding:20px;text-align:center;color:v
 <li><a href="#verify">Verify ও inspect</a></li>
 <li><a href="#admin-upload">Admin direct upload — সরাসরি live</a></li>
 <li><a href="#developer">Developer .gv upload — Studio (Get Studio / Upload file, audit + approval)</a></li>
+<li><a href="#studio-workspace">Studio workspace — DataModel tree, script, asset catalog, UI builder, play test</a></li>
 <li><a href="#limits">Limits ও নিষিদ্ধ জিনিস</a></li>
 <li><a href="#update">Update / নতুন version</a></li>
 <li><a href="#troubleshoot">সমস্যা হলে (troubleshooting)</a></li>
@@ -600,6 +601,46 @@ python3 tools/gvpack.py inspect my-game.gv   # ভেতরে কী আছে 
 <li>Update approve হলে নতুন version পুরনো live version-কে replace করে; game-এর page আর plays থেকে যায়, নাম/version/banner নতুন file থেকেই বসে।</li>
 <li>Admin-এর <strong>direct .gv upload</strong> (আগের section) এর থেকে আলাদা: সেটা শুধু admin account-এর জন্য আর সাথে সাথে live — developer upload-এ সেই shortcut নাই, audit + approval সবার জন্য বাধ্যতামূলক।</li>
 </ul>
+
+<h2 id="studio-workspace">Studio workspace — DataModel tree, script, asset catalog, UI builder, play test</h2>
+<p><a href="/studio.html" style="color:var(--blue)">GameVerse Studio</a>-তে scene editor-এর নিচে এখন <strong>Studio workspace</strong> panel আছে। এখানে পুরো game-টাকে একটা গাছের মতো সাজানো যায় — কোন জিনিস কোথায় থাকবে, কোন script কোথায় চলবে, player screen-এ কী দেখবে — সব এক জায়গায়। উপরের tab দিয়ে panel বদলান: <strong>DataModel</strong>, <strong>Scripts</strong>, <strong>Asset catalog</strong>, <strong>UI builder</strong>, <strong>Play test</strong>।</p>
+
+<h3>১. DataModel — instance tree ও properties</h3>
+<p>বাম দিকে গাছ (tree): সবার উপরে <code>World</code>, তার নিচে <code>Map</code>, <code>Logic</code>, <code>Interface</code> folder, আর তার ভেতরে spawn, মাটি (Ground), checkpoint ইত্যাদি। যেকোনো instance-এ click করলে ডান দিকে তার <strong>properties</strong> খুলবে — position (X/Y/Z), size, rotation, color, anchored (পড়বে না), collide (ধাক্কা খাবে/দাঁড়ানো যাবে), transparency। মান বদলালেই সাথে সাথে save হয়, ভুল মান দিলে system নিজে সীমার ভেতরে ঠিক করে নেয়।</p>
+<ul>
+<li><strong>+ Add child</strong> — select করা instance-এর ভেতরে নতুন জিনিস যোগ করুন: Folder, Group, Block, Ball, Cylinder, Spawn point, Checkpoint, Trigger zone, Point light, Sound emitter, Signal, Value।</li>
+<li><strong>Duplicate</strong> — পুরো instance (ভেতরের সবসহ) copy হবে, নতুন id নিয়ে।</li>
+<li><strong>Delete</strong> — instance ও তার ভেতরের সব মুছে যাবে। <code>World</code> root মোছা বা সরানো যায় না — একটা project-এ একটাই World থাকে।</li>
+<li><strong>Move under</strong> — instance-কে অন্য folder/group-এর ভেতরে সরান। নিজের ভেতরে বা নিজের child-এর ভেতরে সরানো যায় না (cycle আটকানো আছে)।</li>
+<li><strong>Custom property</strong> — নিজের নামে বাড়তি তথ্য যোগ করুন, যেমন <code>rewardPoints = 25</code>। নাম ইংরেজি অক্ষর দিয়ে শুরু হতে হবে। পরে Remove দিয়ে মুছতে পারবেন।</li>
+</ul>
+
+<h3>২. Scripts — server / local / module tab</h3>
+<p>প্রতিটা script আলাদা tab-এ খোলে, নামের পাশে ধরন লেখা থাকে। তিন ধরনের script আছে:</p>
+<table><tr><th>ধরন</th><th>কোথায় চলে</th><th>কী রাখবেন</th></tr>
+<tr><td><strong>Server</strong> script</td><td>Game server-এ, একবার</td><td>Game-এর নিয়ম, score, সবার জন্য একই তথ্য (shared state)</td></tr>
+<tr><td><strong>Local</strong> script</td><td>প্রতিটা player-এর নিজের device-এ</td><td>HUD update, নিজের screen-এর effect</td></tr>
+<tr><td><strong>Module</strong> script</td><td>অন্য script ডাকলে</td><td>সবার কাজে লাগে এমন helper/config (যেমন round-এর সময়, coin-এর point)</td></tr></table>
+<p><strong>+ New script</strong> দিয়ে ধরন বেছে নতুন script বানান (প্রতিটা নতুন script-এ ছোট্ট starter code থাকে), tab-এ click করে code লিখুন, নাম বা ধরন বদলান, দরকার না হলে Delete করুন। একই নামে দুটো script বানালে system নিজে <code>Main 2</code>-এর মতো আলাদা নাম বসিয়ে দেয়।</p>
+
+<h3>৩. Asset catalog — তৈরি জিনিস এক click-এ</h3>
+<p><strong>Asset catalog</strong> tab-এ Studio-র সাথে আসা তৈরি জিনিসের তালিকা আছে — গাছ, পাথর, সেতুর তক্তা, tower, lamp, glow crystal, coin/goal zone, spawn pad, checkpoint, ambience sound, signal, score value। উপরে search লিখে বা category (Nature / Building / Effects / Gameplay / Audio / Logic) চেপে খুঁজুন, তারপর <strong>Insert</strong> চাপলেই সেটা DataModel tree-তে ঢুকে যাবে — DataModel tab-এ যে container select করা আছে তার ভেতরে, না হলে সোজা World-এর নিচে। ঢোকানোর পর সেটা সম্পূর্ণ আপনার: নাম, color, position — সব বদলাতে পারবেন।</p>
+
+<h3>৪. UI builder — player-এর screen সাজানো</h3>
+<p><strong>UI builder</strong> tab-এ player screen-এ যা দেখবে তা বানান: <strong>label</strong> (লেখা), <strong>button</strong> (নিজের button), <strong>bar</strong> (health/energy bar — value আর max দিন, preview-তে ভরা অংশ দেখা যাবে), <strong>chip</strong> (coin/point counter)। প্রতিটা element-এর text, জায়গা (anchor: উপরে-বামে, উপরে-মাঝে, নিচে-ডানে ইত্যাদি) আর visible কিনা ঠিক করুন। ডান দিকে landscape preview-তে সাথে সাথে দেখা যাবে game-এ কেমন দেখাবে। মনে রাখবেন: joystick, jump, chat, settings — এই default button গুলো engine-এর, UI builder দিয়ে বদলানো যায় না; আপনার UI তার উপরে বসে।</p>
+
+<h3>৫. Play test — পরীক্ষা করে দেখা</h3>
+<p><strong>Play test</strong> tab-এ <strong>Run project checks</strong> চাপলে workspace draft পরীক্ষা হবে: spawn point আছে কিনা, server script আছে কিনা, খালি script বা একই নামের দুটো জিনিস আছে কিনা, button-এ text আছে কিনা — ভুল থাকলে error, সন্দেহ থাকলে warning দেখাবে, সাথে গোনা হিসাব (কয়টা instance, script, UI element, spawn, checkpoint, trigger)। <strong>Start scene test preview</strong> চাপলে উপরের scene editor-এ WASD + Space দিয়ে হেঁটে দেখা যাবে। এটা editor-এর সহজ পরীক্ষা — আসল gameplay, multiplayer আর engine control চলবে Android app-এ, browser-এ না।</p>
+
+<h3>৬. Package / Deploy .gv — project থেকে সরাসরি .gv file</h3>
+<p>সবশেষ tab <strong>📦 Package / Deploy .gv</strong> চাপলে এই workspace project-টাই (DataModel tree + scripts + asset + UI) একটা আসল <code>.gv</code> package-এ compile হয়। ভেতরে থাকে: <code>manifest</code> (game-এর নাম, version, lobby size), <code>scene.json</code> (Block → হাঁটার platform, Ball/Cylinder → object, SpawnPoint/Checkpoint/TriggerZone → scene-এর spawn/checkpoint/trigger, UI builder → player HUD, Value/Signal → runtime variable), <code>scripts/</code> folder-এ আপনার server/local/module script, আর পুরো project-টা <code>studio-project.json</code> হিসেবে (পরে আবার Studio-তে import করা যাবে)।</p>
+<ul>
+<li><strong>⬇ Download .gv</strong> — তৈরি <code>.gv</code> file download হবে। Game-এর নাম আর version file-এর ভেতরেই লেখা থাকে; banner ছবি বেছে দিলে সেটা <code>thumbnail.png</code> (বা jpg/webp) হিসেবে file-এর ভেতরে ঢুকে যায় — তাই শুধু file-টা upload করলেই নাম, version, banner সব file থেকেই আসে।</li>
+<li><strong>Deploy .gv for audit</strong> — file download না করে সরাসরি server-এ পাঠানো হয়। উপরে কোনো game select করা থাকলে সেটার নতুন version হিসেবে যাবে; game select না থাকলে নতুন game তৈরি হবে (তখন banner ছবি অবশ্যই লাগবে)।</li>
+<li><strong>Deploy মানেই live না:</strong> version-টা <code>in_review</code> অবস্থায় থাকে। আগে <strong>audit PASS</strong>, তারপর <strong>admin approval</strong> — এই দুটো হলেই কেবল player-রা game-টা পাবে।</li>
+<li>চাইলে <strong>“scene-editor map-ও base হিসেবে নাও”</strong> checkbox দিয়ে উপরের scene editor-এর map-এর উপর project-টা বসানো যায় (scene editor-এর C/C++ logic এতে আসে না — সেটা toolbar-এর Deploy দিয়েই যাবে)।</li>
+</ul>
+<div class="card warn"><strong>সীমা (সত্যটা জেনে রাখুন):</strong> project-টা এই device-এই auto-save হয় (প্রতিটা game-এর জন্য আলাদা), আর <strong>Export project JSON</strong> / <strong>Import project</strong> দিয়ে file হিসেবে নেওয়া-দেওয়া যায়। Script গুলো <code>.gv</code> package-এর ভেতরে declaration হিসেবে যায়, কিন্তু <strong>এখনো run হয় না</strong> — gameplay logic এখনো scene/runtime declaration আর Studio-র C/C++/visual logic থেকেই আসে। PointLight/SoundEmitter-ও declaration হিসেবে package-এ থাকে, scene-এ এখনো আলাদা light/sound primitive নেই। ভুল JSON import করলে system অচেনা class-কে Folder বানিয়ে, duplicate id ঠিক করে, সীমা (সর্বোচ্চ 2000 instance, 128 script, 128 UI element) মেনে নেয় — পুরো file ফেলে দেয় না।</div>
 
 <h2 id="limits">18. Limits ও নিষিদ্ধ জিনিস</h2>
 <table><tr><th>বিষয়</th><th>Limit / নিয়ম</th></tr>
