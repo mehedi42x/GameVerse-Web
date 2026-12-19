@@ -931,7 +931,7 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
     safeZone: { ...declExtras(hub, ["x", "y", "z", "r", "radius"]),
       ...pt(hub),
       r: Math.min(200, Math.max(2, num(hub.r ?? hub.radius, 10))) },
-    zones: arr(o.zones, 8).map((v, i) => { const q = (v ?? {}) as Record<string, unknown>;
+    zones: arr(o.zones, 16).map((v, i) => { const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "name", "minZ", "maxZ", "unlockCost",
           "eggWeights", "variantWeights", "guardSpeed", "guardCount",
           "agentSpeed", "agentCount"]),
@@ -948,16 +948,16 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
                 Math.round(num(q.guardCount ?? q.agentCount)))),
               agentCount: Math.min(32, Math.max(0,
                 Math.round(num(q.guardCount ?? q.agentCount)))) } : {}),
-        eggWeights: arr(q.eggWeights ?? q.variantWeights, 8)
+        eggWeights: arr(q.eggWeights ?? q.variantWeights, 12)
           .map((w) => Math.max(0, num(w))),
-        variantWeights: arr(q.variantWeights ?? q.eggWeights, 8)
+        variantWeights: arr(q.variantWeights ?? q.eggWeights, 12)
           .map((w) => Math.max(0, num(w))) }; }),
-    sources: arr(o.sources ?? o.nests, 64).map((v, i) => {
+    sources: arr(o.sources ?? o.nests, 96).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "zone", "zoneId", "x", "y", "z"]),
         id: str(q.id, `source${i}`), zone: str(q.zone ?? q.zoneId, ""),
         ...pt(q) }; }),
-    agents: arr(o.agents ?? o.guards, 32).map((v, i) => {
+    agents: arr(o.agents ?? o.guards, 48).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "zone", "zoneId", "archetype", "x",
           "y", "z", "patrol", "pace", "vision", "catchR", "catchRadius"]),
@@ -969,7 +969,7 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
         vision: Math.min(60, Math.max(4, num(q.vision, 18))),
         catchR: Math.min(3, Math.max(0.6,
           num(q.catchR ?? q.catchRadius, 1.3))) }; }),
-    variants: arr(o.variants ?? o.rarities, 8).map((v, i) => {
+    variants: arr(o.variants ?? o.rarities, 12).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "name", "color", "weight",
           "speedPenalty", "hatchSec", "durationSec", "transformSec",
@@ -986,7 +986,7 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
         petIncome: Math.max(0, num(q.petIncome ?? q.income ?? q.yieldRate, 1)),
         ...(q.yieldRate !== undefined
           ? { yieldRate: Math.max(0, num(q.yieldRate)) } : {}) }; }),
-    upgrades: arr(o.upgrades, 8).map((v, i) => {
+    upgrades: arr(o.upgrades, 12).map((v, i) => {
       const q = (v ?? {}) as Record<string, unknown>;
       return { ...declExtras(q, ["id", "name", "baseCost", "growth", "max"]),
         id: str(q.id, `up${i}`), name: str(q.name, "Upgrade"),
