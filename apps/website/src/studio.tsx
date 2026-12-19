@@ -910,9 +910,64 @@ function normalizeGrowGrid(raw: unknown): GrowGridConfig | undefined {
     cells, stations, itemKinds };
 }
 
+/** Sanitize carryQuest.collection (optional collectible catalog:
+ *  active/pending limits, upgrade roll, display slots, up to 256
+ *  entries) with the same bounds the backend enforces, so a 100+
+ *  entry catalog survives load -> edit -> save/export/deploy instead
+ *  of being stripped. Unknown fields are dropped (backend rejects
+ *  them strict); duplicate entry ids / display slots keep the first. */
+function normalizeCollection(raw: unknown): Record<string, unknown> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const o = raw as Record<string, unknown>;
+  const clampInt = (v: unknown, min: number, max: number, d: number) =>
+    Math.min(max, Math.max(min, Math.round(num(v, d))));
+  const str = (v: unknown, d: string) => typeof v === "string" && v
+    ? v.replace(/[<>\u0000-\u001f\u007f]/g, "").slice(0, 64) : d;
+  const seenSlots = new Set<number>();
+  const displaySlots = (Array.isArray(o.displaySlots) ? o.displaySlots : [])
+    .slice(0, 64).flatMap((v) => {
+      const q = (v ?? {}) as Record<string, unknown>;
+      const slot = clampInt(q.slot, 0, 63, seenSlots.size);
+      if (seenSlots.has(slot)) return [];
+      seenSlots.add(slot);
+      const points = (Array.isArray(q.points) ? q.points : []).slice(0, 32)
+        .filter((pt) => Array.isArray(pt) && pt.length >= 3)
+        .map((pt) => (pt as unknown[]).slice(0, 3)
+          .map((c) => Math.min(1e6, Math.max(-1e6, num(c)))));
+      return points.length ? [{ slot, points }] : [];
+    });
+  const seenIds = new Set<string>();
+  const entries = (Array.isArray(o.entries) ? o.entries : []).slice(0, 256)
+    .flatMap((v, i) => {
+      const q = (v ?? {}) as Record<string, unknown>;
+      const id = str(q.id, `entry-${i + 1}`);
+      if (seenIds.has(id)) return [];
+      seenIds.add(id);
+      const shape = (q.shape ?? {}) as Record<string, unknown>;
+      const part = (key: string) => clampInt(shape[key], 0, 3, 0);
+      return [{ id, name: str(q.name, id), group: str(q.group, "default"),
+        tier: clampInt(q.tier, 0, 3, 0),
+        income: Math.min(1000000, Math.max(0, num(q.income))),
+        sell: clampInt(q.sell, 0, 1000000000, 0),
+        color: hex(q.color, "#ffffff"), accent: hex(q.accent, "#ffffff"),
+        glow: clampInt(q.glow, 0, 3, 0),
+        scale: Math.min(3, Math.max(0.5, num(q.scale, 1))),
+        shape: { ears: part("ears"), tail: part("tail"),
+          wings: part("wings"), horns: part("horns"),
+          snout: part("snout"), crest: part("crest") } }];
+    });
+  if (!entries.length) return undefined;
+  return { activeLimit: clampInt(o.activeLimit, 1, 32, 6),
+    pendingLimit: clampInt(o.pendingLimit, 1, 64, 10),
+    upgradeChance: Math.min(1, Math.max(0, num(o.upgradeChance, 0.25))),
+    ...(displaySlots.length ? { displaySlots } : {}),
+    entries };
+}
+
 /** Sanitize systems.carryQuest (or legacy scene.eggsteal) through
  *  load/import/deploy (strip = broken game). Deep-sanitize caps,
- *  flexible nested extras preserved. */
+ *  flexible nested extras preserved; collection catalog preserved
+ *  via normalizeCollection. */
 function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const o = raw as Record<string, unknown>;
@@ -1001,7 +1056,9 @@ function normalizeCarryQuest(raw: unknown): Record<string, unknown> | undefined 
     ...(reb ? { reset: {
       ...declExtras(reb, ["baseCost", "growth"]),
       baseCost: Math.max(1, Math.round(num(reb.baseCost, 50000))),
-      growth: Math.max(1, num(reb.growth, 4)) } } : {}) };
+      growth: Math.max(1, num(reb.growth, 4)) } } : {}),
+    ...(() => { const collection = normalizeCollection(o.collection);
+      return collection ? { collection } : {}; })() };
 }
 
 /** scene.systems from generic input, filling missing systems from the
@@ -1852,6 +1909,47 @@ function validate(s: Scene): string[] {
       if (!Number.isInteger(c.unlockLevel) || c.unlockLevel < 1 || c.unlockLevel > 99) e.push(`GrowGrid item kind ${c.name}: unlock level must be an integer 1-99.`);
       if (!/^#[0-9a-f]{6}$/i.test(c.color)) e.push(`GrowGrid item kind ${c.name}: color must be #rrggbb.`);
     });
+  }
+  if (carryQuest) {
+    // carryQuest.collection catalog (optional): same bounds as the
+    // backend validator; normalizeCarryQuest clamps on load, so a
+    // declared catalog is accepted here, never stripped or blocked.
+    const col = (carryQuest as Record<string, unknown>).collection as
+      Record<string, unknown> | undefined;
+    if (col !== undefined) {
+      const intIn = (v: unknown, min: number, max: number) =>
+        typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+      if (!col || typeof col !== "object" || Array.isArray(col)) {
+        e.push("CarryQuest collection must be an object.");
+      } else {
+        if (!intIn(col.activeLimit, 1, 32))
+          e.push("CarryQuest collection activeLimit must be an integer 1-32.");
+        if (!intIn(col.pendingLimit, 1, 64))
+          e.push("CarryQuest collection pendingLimit must be an integer 1-64.");
+        if (typeof col.upgradeChance !== "number"
+          || !(col.upgradeChance >= 0 && col.upgradeChance <= 1))
+          e.push("CarryQuest collection upgradeChance must be 0-1.");
+        if (col.displaySlots !== undefined
+          && (!Array.isArray(col.displaySlots) || col.displaySlots.length > 64))
+          e.push("CarryQuest collection displaySlots: maximum 64.");
+        if (!Array.isArray(col.entries) || col.entries.length < 1
+          || col.entries.length > 256) {
+          e.push("CarryQuest collection entries must be 1-256.");
+        } else {
+          const entryIds = new Set<string>();
+          col.entries.forEach((raw, i) => {
+            const en = (raw ?? {}) as Record<string, unknown>;
+            if (typeof en.id !== "string" || !en.id || entryIds.has(en.id))
+              e.push(`CarryQuest collection entry ${i + 1}: id missing or duplicate.`);
+            entryIds.add(String(en.id));
+            if (!intIn(en.tier, 0, 3) || !intIn(en.glow, 0, 3))
+              e.push(`CarryQuest collection entry ${i + 1}: tier/glow must be integers 0-3.`);
+            if (typeof en.scale !== "number" || en.scale < 0.5 || en.scale > 3)
+              e.push(`CarryQuest collection entry ${i + 1}: scale must be 0.5-3.`);
+          });
+        }
+      }
+    }
   }
   e.push(...validateRuntime(s.runtime));
   // Enabled-system/runtime scenes are open-ended: the declared program
