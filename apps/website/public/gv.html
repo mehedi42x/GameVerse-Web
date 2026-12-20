@@ -348,6 +348,7 @@ python3 tools/gvpack.py verify my-first-game-1.0.0.gv</code></pre>
       "animations": {
         "run":   { "speed": 1.2, "lean": 10 },
         "wave":  { "speed": 1.5, "bob": 0.08, "spin": 180, "duration": 1.2 },
+        "fire":  { "pose": "aim", "duration": 1.2 },
         "dance": { "bob": 0.15, "spin": 360, "duration": 2.0 }
       }
     }
@@ -358,7 +359,8 @@ python3 tools/gvpack.py verify my-first-game-1.0.0.gv</code></pre>
 <tr><td><code>bob</code></td><td>উপরে-নিচে দোলা, metre-এ 0–0.3।</td></tr>
 <tr><td><code>lean</code></td><td>সামনে/পিছনে ঝোঁক, degree-তে −45 থেকে 45।</td></tr>
 <tr><td><code>spin</code></td><td>ঘূর্ণন, degree/second।</td></tr>
-<tr><td><code>duration</code></td><td>Trigger করা animation কত second চলবে, 0.1–5। শেষ হলে engine pose-এ ফিরে যায়।</td></tr></table>
+<tr><td><code>duration</code></td><td>Trigger করা animation কত second চলবে, 0.1–5। শেষ হলে engine pose-এ ফিরে যায়।</td></tr>
+<tr><td><code>pose</code></td><td>ঐচ্ছিক platform pose-library overlay। এখন একটাই আছে: <code>"aim"</code> — দুই হাত সামনে কাঁধের উচ্চতায় ধরে রাখা upper-body pose (হালকা recoil সহ), পা idle/walk/run/jump-এর মতোই চলতে থাকে। হাতে কী থাকবে সেটা game-এর declaration (design/item), app কোনো নির্দিষ্ট জিনিসের ধারণা রাখে না। Action button-এ <code>"animation": "fire"</code> দিলে button চাপলেই pose চলবে, অন্য player-রাও দেখবে।</td></tr></table>
 <ul>
 <li>Animation হলো দেখতে কেমন লাগবে সেটা; কত জোরে চলবে সেটা <code>walkSpeed</code>/<code>sprintSpeed</code>/<code>jumpHeight</code> দিয়ে ঠিক হয় — দুটো মিলিয়ে নিজের style বানানো যায় (যেমন ধীরে হাঁটা + ঝুঁকে থাকা horror style, বা দ্রুত দৌড় + লাফানো ভাবের parkour style)।</li>
 <li>Trigger করার পথ: action button-এর <code>animation</code> field (পরের section)।</li>

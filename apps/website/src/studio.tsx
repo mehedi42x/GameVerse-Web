@@ -1646,11 +1646,14 @@ function validateRuntime(rt: SceneRuntime | undefined): string[] {
               continue;
             }
             for (const key of Object.keys(a)) {
-              if (!(key in animRanges))
+              if (!(key in animRanges) && key !== "pose")
                 e.push(`Runtime: character.animations.${name}.${key} `
                   + "is not part of the character animation schema "
-                  + "(speed, bob, lean, spin, duration).");
+                  + "(speed, bob, lean, spin, duration, pose).");
             }
+            if (a.pose !== undefined && a.pose !== "aim")
+              e.push(`Runtime: character.animations.${name}.pose `
+                + 'must be "aim" (the only platform pose overlay).');
             for (const [field, [lo, hi]] of Object.entries(animRanges)) {
               const v = a[field];
               if (v !== undefined && (typeof v !== "number"
